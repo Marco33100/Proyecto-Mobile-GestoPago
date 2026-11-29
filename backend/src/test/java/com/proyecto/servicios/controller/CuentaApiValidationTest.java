@@ -128,6 +128,26 @@ for (String body : List.of("", "null", "{}", "{\"cambios\":null}", "{\"numeroCue
     }
 
     @Test
+    void asignarSaldoRechazaMontosInvalidosYCamposExtra() throws Exception {
+        for (String monto : List.of("0", "-5", "10.001", "\"abc\"", "null", "123456789012345678")) {
+            mvc.perform(asignarSaldo("{\"solicitudId\":\"" + UUID.randomUUID() + "\",\"numeroCuenta\":\"" + NUMERO
+                            + "\",\"monto\":" + monto + "}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("codigo").value(2));
+        }
+        mvc.perform(asignarSaldo("{\"numeroCuenta\":\"" + NUMERO + "\",\"monto\":10}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(asignarSaldo("{\"solicitudId\":\"" + UUID.randomUUID() + "\",\"numeroCuenta\":\"" + NUMERO
+                        + "\",\"monto\":10,\"ejecutivoId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(cuentas);
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder asignarSaldo(String body) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/cuentas/saldo/asignar")
+                .contentType("application/json").content(body);
+    }
+
+    @Test
     void identificadoresInvalidosNoLleganALosServicios() throws Exception {
 for (String number : List.of("", "CTA-123", "CTA-0123456789ABCDEG0123", "1234567890123456789012345",
                 "NOEXISTE", UUID.randomUUID().toString())) {

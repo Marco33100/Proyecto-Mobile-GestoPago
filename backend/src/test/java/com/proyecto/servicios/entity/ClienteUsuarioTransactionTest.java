@@ -2,7 +2,6 @@ package com.proyecto.servicios.entity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.proyecto.servicios.config.AuthConfiguration;
-import com.proyecto.servicios.config.CuentaProperties;
 import com.proyecto.servicios.config.ExecutiveBootstrapProperties;
 import com.proyecto.servicios.entity.sf.*;
 import com.proyecto.servicios.exception.cliente.ClientePersistenceException;
@@ -62,6 +61,7 @@ class ClienteUsuarioTransactionTest {
     private ClienteRepository clientes;
     private DomicilioRepository domicilios;
     private CuentaRepository cuentas;
+    private AsignacionSaldoRepository asignaciones;
     private UserRepository usuarios;
     private UserSessionRepository sesiones;
     private PasswordEncoder encoder;
@@ -75,6 +75,7 @@ class ClienteUsuarioTransactionTest {
         Configuration configuration = new Configuration()
                 .addAnnotatedClass(ClienteEntity.class).addAnnotatedClass(DomicilioEntity.class)
                 .addAnnotatedClass(CuentaEntity.class).addAnnotatedClass(UserEntity.class)
+                .addAnnotatedClass(AsignacionSaldoEntity.class)
                 .addAnnotatedClass(UserSessionEntity.class);
         postgresUrl = System.getenv("ONBOARDING_TEST_JDBC_URL");
         if (postgresUrl == null || postgresUrl.isBlank()) {
@@ -104,6 +105,7 @@ class ClienteUsuarioTransactionTest {
         clientes = repositories.getRepository(ClienteRepository.class);
         domicilios = repositories.getRepository(DomicilioRepository.class);
         cuentas = repositories.getRepository(CuentaRepository.class);
+        asignaciones = repositories.getRepository(AsignacionSaldoRepository.class);
         usuarios = repositories.getRepository(UserRepository.class);
         sesiones = repositories.getRepository(UserSessionRepository.class);
         encoder = new AuthConfiguration().passwordEncoder();
@@ -287,7 +289,7 @@ class ClienteUsuarioTransactionTest {
         var cliente = registro(usuarios).registrar(request());
         UserEntity usuario = usuarios.findByEmail("marco@example.com").orElseThrow();
         UUID sesion = crearSesion(usuario.getId());
-        var servicioCuentas = proxy(new CuentaServiceImpl(cuentas, new CuentaProperties(),
+        var servicioCuentas = proxy(new CuentaServiceImpl(cuentas, asignaciones,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
         var cuenta = cuentas.findAllByClienteId(cliente.id()).get(0);
         var response = servicioCuentas.desactivar(cuenta.getNumeroCuenta());
@@ -316,7 +318,7 @@ class ClienteUsuarioTransactionTest {
     void patchPersistidoSoloCambiaEstadoYRepetirloNoIncrementaVersion() {
         var cliente = registro(usuarios).registrar(request());
         var cuenta = cuentas.findAllByClienteId(cliente.id()).get(0);
-        var servicio = proxy(new CuentaServiceImpl(cuentas, new CuentaProperties(),
+        var servicio = proxy(new CuentaServiceImpl(cuentas, asignaciones,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
         servicio.actualizarEstado(cuenta.getNumeroCuenta(), new ActualizarEstadoCuentaRequest(false));
         var despues = cuentas.findByNumeroCuenta(cuenta.getNumeroCuenta());
@@ -338,7 +340,7 @@ class ClienteUsuarioTransactionTest {
         var cliente = registro(usuarios).registrar(request());
         UserEntity usuario = usuarios.findByEmail("marco@example.com").orElseThrow();
         var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
-        var servicioCuentas = proxy(new CuentaServiceImpl(cuentas, new CuentaProperties(),
+        var servicioCuentas = proxy(new CuentaServiceImpl(cuentas, asignaciones,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
         var servicioClientes = proxy(new ClienteServiceImpl(clientes, domicilios, cuentas,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class), usuarios, sesiones,
@@ -364,11 +366,7 @@ class ClienteUsuarioTransactionTest {
         org.junit.jupiter.api.Assumptions.assumeTrue(postgresSchema != null);
         var cliente = registro(usuarios).registrar(request());
         var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
-        // Igual que Spring Data en la aplicacion: traduce los errores de Hibernate.
-        var traductor = new ProxyFactory(cuentas);
-        traductor.addAdvice(new org.springframework.dao.support.PersistenceExceptionTranslationInterceptor(
-                new org.springframework.orm.hibernate5.HibernateExceptionTranslator()));
-        var servicio = proxy(new CuentaServiceImpl((CuentaRepository) traductor.getProxy(), new CuentaProperties(),
+        var servicio = proxy(new CuentaServiceImpl(conErroresTraducidos(cuentas), asignaciones,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
         servicio.actualizarEstado(numero, new ActualizarEstadoCuentaRequest(false));
 
@@ -388,13 +386,112 @@ class ClienteUsuarioTransactionTest {
     }
 
     @Test
+    void asignarSaldoSumaUnaVezAunqueSeReenvieALaVezYRegistraQuien() throws Exception {
+        var cliente = registro(usuarios).registrar(request());
+        var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
+        assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("0");
+        // El FK solo exige un usuario existente; la autorizacion por rol se prueba aparte.
+        UUID ejecutivo = usuarios.findByEmail("marco@example.com").orElseThrow().getId();
+        var servicio = proxy(new CuentaServiceImpl(cuentas, asignaciones,
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
+        var solicitud = new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(
+                UUID.randomUUID(), numero, new BigDecimal("150.50"));
+        Runnable asignar = () -> {
+            autenticarEjecutivo(ejecutivo);
+            try {
+                servicio.asignarSaldo(solicitud);
+            } finally {
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            }
+        };
+        java.util.concurrent.CompletableFuture.allOf(
+                java.util.concurrent.CompletableFuture.runAsync(asignar),
+                java.util.concurrent.CompletableFuture.runAsync(asignar))
+                .get(20, java.util.concurrent.TimeUnit.SECONDS);
+
+        assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("150.50");
+        var registros = asignaciones.findAll();
+        assertThat(registros).hasSize(1);
+        assertThat(registros.get(0).getEjecutivoId()).isEqualTo(ejecutivo);
+        assertThat(registros.get(0).getMonto()).isEqualByComparingTo("150.50");
+        assertThat(registros.get(0).getFecha()).isNotNull();
+
+        // Otra solicitud con el mismo monto si suma.
+        autenticarEjecutivo(ejecutivo);
+        servicio.asignarSaldo(new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(
+                UUID.randomUUID(), numero, new BigDecimal("150.50")));
+        assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("301.00");
+        assertThat(asignaciones.count()).isEqualTo(2);
+    }
+
+    @Test
+    void siNoSePuedeRegistrarLaAsignacionElSaldoNoCambia() {
+        var cliente = registro(usuarios).registrar(request());
+        var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
+        AsignacionSaldoRepository fallida = mock(AsignacionSaldoRepository.class);
+        when(fallida.findById(any())).thenReturn(java.util.Optional.empty());
+        when(fallida.saveAndFlush(any())).thenThrow(new DataAccessResourceFailureException("error simulado"));
+        var servicio = proxy(new CuentaServiceImpl(cuentas, fallida,
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
+        autenticarEjecutivo(UUID.randomUUID());
+        var solicitud = new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(
+                UUID.randomUUID(), numero, BigDecimal.TEN);
+        assertThatThrownBy(() -> servicio.asignarSaldo(solicitud)).isInstanceOf(CuentaPersistenceException.class);
+        assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void saldoExcedidoOSolicitudDuplicadaEnLaBaseDevuelvenConflictoSinCambiarElSaldo() {
+        var cliente = registro(usuarios).registrar(request());
+        var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
+        UUID ejecutivo = usuarios.findByEmail("marco@example.com").orElseThrow().getId();
+        autenticarEjecutivo(ejecutivo);
+        AsignacionSaldoRepository sinPrevias = mock(AsignacionSaldoRepository.class,
+                delegatesTo(conErroresTraducidos(asignaciones)));
+        // Como si otra cuenta usara la misma solicitud despues de la consulta previa.
+        doReturn(java.util.Optional.empty()).when(sinPrevias).findById(any());
+        var servicio = proxy(new CuentaServiceImpl(conErroresTraducidos(cuentas), sinPrevias,
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
+        UUID usada = UUID.randomUUID();
+        servicio.asignarSaldo(new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(usada, numero, BigDecimal.TEN));
+
+        var repetida = new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(usada, numero, BigDecimal.ONE);
+        var excedida = new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(
+                UUID.randomUUID(), numero, new BigDecimal("99999999999999999.99"));
+        for (var solicitud : java.util.List.of(repetida, excedida)) {
+            assertThatThrownBy(() -> servicio.asignarSaldo(solicitud))
+                    .isInstanceOf(com.proyecto.servicios.exception.cliente.CuentaConflictException.class);
+        }
+        assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("10");
+        assertThat(asignaciones.findAll()).singleElement()
+                .satisfies(registro -> assertThat(registro.getMonto()).isEqualByComparingTo("10"));
+    }
+
+    /** Igual que Spring Data en la aplicacion: traduce los errores de Hibernate. */
+    @SuppressWarnings("unchecked")
+    private <T> T conErroresTraducidos(T repositorio) {
+        var traductor = new ProxyFactory(repositorio);
+        traductor.addAdvice(new org.springframework.dao.support.PersistenceExceptionTranslationInterceptor(
+                new org.springframework.orm.hibernate5.HibernateExceptionTranslator()));
+        return (T) traductor.getProxy();
+    }
+
+    private void autenticarEjecutivo(UUID id) {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                        new com.proyecto.servicios.model.auth.AuthenticatedUser(id, UUID.randomUUID(),
+                                "ejecutivo@example.com", "ejecutivo"), null,
+                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EJECUTIVO"))));
+    }
+
+    @Test
     void falloAlGuardarPatchRevierteEstadoFechaVersionYConservaSaldo() {
         var cliente = registro(usuarios).registrar(request());
         var cuenta = cuentas.findAllByClienteId(cliente.id()).get(0);
         CuentaRepository repositorioFallido = mock(CuentaRepository.class, delegatesTo(cuentas));
         doThrow(new DataAccessResourceFailureException("error interno simulado"))
                 .when(repositorioFallido).saveAndFlush(any(CuentaEntity.class));
-        var servicio = proxy(new CuentaServiceImpl(repositorioFallido, new CuentaProperties(),
+        var servicio = proxy(new CuentaServiceImpl(repositorioFallido, asignaciones,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
         var numeroCuenta = cuenta.getNumeroCuenta();
         var cambioEstado = new ActualizarEstadoCuentaRequest(false);
@@ -680,7 +777,7 @@ class ClienteUsuarioTransactionTest {
 
     private ClienteRegistroService registro(UserRepository userRepository) {
         var service = new ClienteRegistroServiceImpl(clientes, domicilios,
-                new CuentaServiceImpl(cuentas, new CuentaProperties(), org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)),
+                new CuentaServiceImpl(cuentas, asignaciones, org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)),
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class), userRepository, encoder,
                 mock(com.proyecto.servicios.service.CatalogoService.class));
         return proxy(service, ClienteRegistroService.class);

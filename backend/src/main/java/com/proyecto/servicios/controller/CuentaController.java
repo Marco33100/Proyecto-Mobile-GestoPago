@@ -5,6 +5,7 @@ import com.proyecto.servicios.model.cliente.PaginaResponse;
 import com.proyecto.servicios.model.cliente.SaldoCuentaResponse;
 import com.proyecto.servicios.model.cliente.ModificarEstadoCuentaRequest;
 import com.proyecto.servicios.model.cliente.PaginacionRequest;
+import com.proyecto.servicios.model.cliente.AsignarSaldoRequest;
 import com.proyecto.servicios.model.cliente.NumeroCuentaRequest;
 import com.proyecto.servicios.model.GenericResponse;
 import jakarta.validation.Valid;
@@ -88,5 +89,14 @@ public class CuentaController {
     public GenericResponse<SaldoCuentaResponse> consultarSaldo(
             @Valid @RequestBody NumeroCuentaRequest request) {
         return GenericResponse.exito("Saldo consultado correctamente", cuentaService.consultarSaldo(request.numeroCuenta()));
+    }
+
+    @PostMapping(value = "/saldo/asignar", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Suma saldo a una cuenta activa",
+            description = "Solo EJECUTIVO. Registra quien asigno, cuanto y cuando. Reenviar la misma solicitudId "
+                    + "con los mismos datos no suma otra vez; con datos distintos devuelve 409. "
+                    + "Una cuenta inactiva devuelve 409.")
+    public GenericResponse<CuentaResponse> asignarSaldo(@Valid @RequestBody AsignarSaldoRequest request) {
+        return GenericResponse.exito("Saldo asignado correctamente", cuentaService.asignarSaldo(request));
     }
 }
