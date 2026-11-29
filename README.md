@@ -567,13 +567,13 @@ flutter analyze
 flutter test
 ```
 
-- **Backend:** unas 615 pruebas (JUnit, Mockito, H2) de autenticación, 2FA, sesión única, permisos,
-  pagos, retenciones, concurrencia, conciliación, catálogo y errores.
+- **Backend:** unas 650 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
+  pagos, retenciones, concurrencia, conciliación, catálogo, asignación de saldo, comprobantes y errores.
 - **PostgreSQL real:** definiendo `ONBOARDING_TEST_JDBC_URL`, `ONBOARDING_TEST_DB_USER` y
   `ONBOARDING_TEST_DB_PASSWORD`, se ejecutan además las pruebas de pagos y migraciones en un schema
   temporal que se borra al terminar. Usar una base exclusiva de pruebas.
-- **Flutter:** unas 118 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
-  historial y adaptación a pantallas.
+- **Flutter:** unas 148 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
+  historial, gestión y adaptación a pantallas.
 - Las pruebas usan respuestas simuladas del proveedor; la integración real se comprueba con el recorrido
   completo de la app.
 
@@ -597,6 +597,18 @@ El backend se despliega en **Render** con el perfil `render`
 Detrás del proxy de Render, `server.forward-headers-strategy=native` permite que el límite de login use la
 IP real de cada usuario.
 
+La **web** se publica en Render como Static Site (`https://gestopago-web-va1r.onrender.com`), desde la
+carpeta `frontend` y la rama `main`:
+
+| Campo | Valor |
+| --- | --- |
+| Publish Directory | `build/web` |
+| `API_BASE_URL` | La URL del propio sitio, sin `/` final. Queda fija al compilar: si cambia, hay que desplegar de nuevo |
+| Rewrite | `/api/*` → `https://gestopago-backend-vhlt.onrender.com/api/*` |
+
+Con el rewrite, web y API son el mismo origen para el navegador: la cookie de sesión usa `SameSite=Lax` y
+`WEB_ALLOWED_ORIGINS` es la URL del sitio.
+
 ## 13. Documentación complementaria
 
 | Documento | Contenido |
@@ -617,6 +629,6 @@ IP real de cada usuario.
   categoría se muestra siempre.
 - **Disponibilidad del proveedor:** si Gesto Pago no responde, las compras quedan pendientes o fallan de
   forma controlada; el catálogo sigue disponible desde PostgreSQL o Redis.
-- **Plataformas:** web y móvil comparten el mismo código Flutter (autorizado por el docente).
+- **Plataformas:** web y móvil comparten el mismo código Flutter.
 - **Cuentas internas:** los saldos son de una cuenta interna del sistema, no de un banco real.
 - **Plan gratuito de Render:** el backend se suspende por inactividad y tarda unos segundos en despertar.
