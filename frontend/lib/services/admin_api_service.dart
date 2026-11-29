@@ -78,6 +78,20 @@ class AdminApiService {
     }, method: 'PATCH');
   }
 
+  /// [requestId] se conserva al reintentar: el servidor no suma dos veces.
+  Future<Map<String, dynamic>> assignBalance(
+    String requestId,
+    String account,
+    String amount,
+  ) {
+    _requireExecutive();
+    return api.request('/api/cuentas/saldo/asignar', {
+      'solicitudId': requestId,
+      'numeroCuenta': account,
+      'monto': amount,
+    });
+  }
+
   Future<Map<String, dynamic>> proposal(String id) {
     _requireExecutive();
     return api.request('/api/pagos/conciliacion/propuestas/consulta', {

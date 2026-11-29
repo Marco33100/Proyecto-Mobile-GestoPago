@@ -41,7 +41,7 @@ todas se validan en el backend.
 | **Catálogo** | Consultar los productos reales de Gesto Pago agrupados por servicio y **categoría**; buscar (sin importar acentos); ver nombre, descripción, precio, imagen (logo del servicio o, si no tiene, sus iniciales; con ícono de categoría) y **disponibilidad** para compra. |
 | **Compra** | Elegir un producto, revisar sus datos y precio, **confirmar** y autorizar con el código TOTP. El resultado se distingue claramente: **compra exitosa, rechazada, pendiente o error de comunicación**, con confirmación visual. |
 | **Historial** | Consultar solo las **compras exitosas**: fecha y hora, producto, importe, referencia de la transacción y detalle (autorización, folio, PIN oculto por seguridad). |
-| **Gestión (ejecutivos)** | Registrar clientes (con su cuenta interna y usuario), buscarlos, consultar cuentas, dar de baja, reactivar y conciliar pagos inciertos con doble aprobación. |
+| **Gestión (ejecutivos)** | Registrar clientes (con su cuenta interna y usuario), buscarlos, consultar cuentas, asignarles saldo (empiezan en $0.00), dar de baja, reactivar y conciliar pagos inciertos con doble aprobación. |
 
 Roles: `CLIENTE` (compra y consulta lo propio) y `EJECUTIVO` (administra clientes). Un cliente nunca puede
 ver ni operar datos de otro.
@@ -119,7 +119,7 @@ docs/       Documentación técnica detallada
 | Spring Security, JWT (jjwt), BCrypt | Autenticación, autorización y contraseñas |
 | TOTP (RFC 6238) | Segundo factor en login y pagos |
 | Spring Data JPA / Hibernate + PostgreSQL | Persistencia transaccional |
-| Flyway | Migraciones de base de datos (V1–V24) |
+| Flyway | Migraciones de base de datos (V1–V28) |
 | Redis | Caché del catálogo |
 | OpenFeign, Jackson XML, Apache HttpClient 5 | Integración con Gesto Pago |
 | MapStruct | Conversión de productos |
@@ -237,6 +237,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | POST | `/api/clientes/reactivar` | Ejecutivo | Reactiva al cliente y su acceso (`{"id": 7}`); sus cuentas se reactivan aparte |
 | POST | `/api/cuentas/activas/consulta` | Ejecutivo | Cuentas activas |
 | PATCH | `/api/cuentas` | Ejecutivo | Desactivar o reactivar una cuenta (`activa`); **409** si se reactiva la de un cliente inactivo |
+| POST | `/api/cuentas/saldo/asignar` | Ejecutivo | Suma saldo a una cuenta activa (`solicitudId`, `numeroCuenta`, `monto`); registra quién, cuánto y cuándo. Repetir la misma `solicitudId` no suma dos veces; **409** si la cuenta está inactiva |
 | POST | `/api/usuarios/busqueda` | Ejecutivo | Búsqueda de usuarios |
 | POST | `/api/pagos/conciliacion/*` | Ejecutivo habilitado | Conciliación con doble aprobación |
 
@@ -542,11 +543,12 @@ Todas las respuestas de error usan `{"codigo": 2, "mensaje": "…"}` (o `"02"` e
 ## 10. Base de datos y migraciones
 
 Tablas principales: `clientes`, `domicilios`, `cuentas`, `app_users`, `user_sessions`,
-`gestopago_products`, `gestopago_tokens`, `payment_orders`, `payment_evidence`, `payment_second_factors`
-y `payment_reconciliations`.
+`gestopago_products`, `gestopago_tokens`, `payment_orders`, `payment_evidence`, `payment_second_factors`,
+`payment_reconciliations` y `asignaciones_saldo`.
 
 - Migraciones con Flyway: `db/migration` (V1–V16, historial), `db/initial` (V1 consolidada para bases
-  nuevas) y `db/payments` (V17–V24: pagos, TOTP, conciliación y plataforma de sesión). Se aplican solas
+  nuevas) y `db/payments` (V17–V28: pagos, TOTP, conciliación, plataforma de sesión,
+  catálogos de registro y asignaciones de saldo). Se aplican solas
   al arrancar.
 - **Nunca se editan migraciones ya aplicadas**; cada cambio va en una versión nueva.
 - Restricciones en la base: unicidad de CURP, RFC, correo y número de cuenta; saldo y retención no

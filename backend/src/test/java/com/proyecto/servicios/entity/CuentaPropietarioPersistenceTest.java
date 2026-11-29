@@ -1,6 +1,5 @@
 package com.proyecto.servicios.entity;
 
-import com.proyecto.servicios.config.CuentaProperties;
 import com.proyecto.servicios.entity.sf.*;
 import com.proyecto.servicios.exception.cliente.CuentaNoEncontradaException;
 import com.proyecto.servicios.mapper.ClienteResponseMapper;
@@ -68,7 +67,7 @@ class CuentaPropietarioPersistenceTest {
         session.flush();
         session.clear();
         CuentaRepository repository = new JpaRepositoryFactory(session).getRepository(CuentaRepository.class);
-        service = new CuentaServiceImpl(repository, new CuentaProperties(), org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
+        service = new CuentaServiceImpl(repository, org.mockito.Mockito.mock(com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository.class), org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
         autenticar(primero);
         factory.getStatistics().clear();
     }

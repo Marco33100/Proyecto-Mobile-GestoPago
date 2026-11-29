@@ -1,6 +1,5 @@
 package com.proyecto.servicios.entity;
 
-import com.proyecto.servicios.config.CuentaProperties;
 import com.proyecto.servicios.entity.sf.ClienteEntity;
 import com.proyecto.servicios.entity.sf.CuentaEntity;
 import com.proyecto.servicios.entity.sf.DomicilioEntity;
@@ -109,7 +108,7 @@ class ClienteConsultasPersistenceTest {
                 repositories.getRepository(DomicilioRepository.class), cuentas, org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class),
                 repositories.getRepository(UserRepository.class),
                 repositories.getRepository(UserSessionRepository.class), mock(ApplicationEventPublisher.class), mock(com.proyecto.servicios.service.CatalogoService.class));
-        cuentasService = new CuentaServiceImpl(cuentas, new CuentaProperties(),
+        cuentasService = new CuentaServiceImpl(cuentas, org.mockito.Mockito.mock(com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository.class),
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
 
         factory.getStatistics().clear();

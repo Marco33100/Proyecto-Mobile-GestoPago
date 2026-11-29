@@ -334,8 +334,9 @@ void main() {
   Future<void> openDetail(
     WidgetTester tester,
     http.Client client,
-    bool active,
-  ) => tester.pumpWidget(
+    bool active, {
+    bool accountActive = false,
+  }) => tester.pumpWidget(
     MaterialApp(
       theme: gestopagoTheme(),
       home: ClientDetailPage(
@@ -343,8 +344,8 @@ void main() {
           'id': 7,
           'nombre': 'Ana',
           'activo': active,
-          'cuentas': const [
-            {'numeroCuenta': 'CTA-TEST', 'activa': false},
+          'cuentas': [
+            {'numeroCuenta': 'CTA-TEST', 'activa': accountActive},
           ],
         },
         api: api(client),
@@ -370,6 +371,44 @@ void main() {
     expect(sent!.method, 'POST');
     expect(sent!.url.path, '/api/clientes/reactivar');
     expect(jsonDecode(sent!.body), {'id': 7});
+  });
+
+  testWidgets('asignar saldo confirma el monto y reintenta sin duplicar', (
+    tester,
+  ) async {
+    final sent = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/cuentas/saldo/asignar');
+      sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return sent.length == 1 ? http.Response('{}', 503) : ok({'activa': true});
+    });
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+
+    Future<void> assign(String amount) async {
+      await tapVisible(tester, find.text('Asignar saldo'));
+      await tester.enterText(
+        find.byKey(const ValueKey('assign-amount')),
+        amount,
+      );
+      await tapVisible(tester, find.text('Continuar'));
+    }
+
+    await assign('0');
+    expect(find.text('Escribe un monto mayor que cero'), findsOneWidget);
+    await tapVisible(tester, find.text('Volver'));
+
+    await assign('150.5');
+    expect(find.textContaining(r'$150.50 MXN'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tapVisible(tester, find.text('Confirmar'));
+    await assign('150.50');
+    await tapVisible(tester, find.text('Confirmar'));
+
+    expect(sent, hasLength(2));
+    expect(sent[0]['numeroCuenta'], 'CTA-TEST');
+    expect(sent[0]['monto'], '150.5');
+    expect(sent[1]['solicitudId'], sent[0]['solicitudId']);
   });
 
   testWidgets('cuenta inactiva de cliente activo se puede reactivar', (
