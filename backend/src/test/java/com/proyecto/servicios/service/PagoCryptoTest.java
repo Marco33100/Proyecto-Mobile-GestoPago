@@ -20,7 +20,7 @@ class PagoCryptoTest {
         var pago = new com.proyecto.servicios.model.pago.PagoDtos.PagoResponse(id, "APLICADO", "UPC1234567",
                 "cuenta-privada", "producto", java.math.BigDecimal.TEN, java.math.BigDecimal.ZERO,
                 null, "123", "456", "pin-privado", null, null, "5555555551", "referencia-privada",
-                null, null, null, false);
+                null, null, null, false, null);
         for (Object objeto : java.util.List.of(solicitud, respuesta, pago,
                 new PagoLedger.Envio(id, "payload-privado"), new PagoLedger.Confirmacion(id, "payload-privado", id),
                 new PagoLedger.Preparacion(pago, false, "payload-privado"))) {

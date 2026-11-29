@@ -222,6 +222,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | POST | `/api/pagos/preparar` | Cliente | Prepara una compra (no cobra) |
 | POST | `/api/pagos/autorizar` | Cliente | Autoriza con TOTP y envía a Gesto Pago |
 | POST | `/api/pagos/consulta` | Cliente | Estado y comprobante de una compra |
+| POST | `/api/pagos/comprobante` | Cliente | Envía el comprobante de una compra exitosa propia (`pagoId`) al correo de la sesión, con PIN y leyenda de soporte. **409** si no es exitosa, **429** con más de 5 envíos en 5 minutos, **503** si el correo no está disponible |
 | POST | `/api/pagos/cancelar` | Cliente | Cancela una compra aún no enviada |
 | POST | `/api/pagos/historial` | Cliente | Movimientos paginados con su estado; `filtro`: `EXITOSAS` (por omisión, solo compras confirmadas), `RECHAZADAS`, `PENDIENTES` o `TODOS` |
 | POST | `/api/usuarios/consulta` | Autenticado | Perfil propio |
@@ -566,13 +567,13 @@ flutter analyze
 flutter test
 ```
 
-- **Backend:** unas 615 pruebas (JUnit, Mockito, H2) de autenticación, 2FA, sesión única, permisos,
-  pagos, retenciones, concurrencia, conciliación, catálogo y errores.
+- **Backend:** unas 650 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
+  pagos, retenciones, concurrencia, conciliación, catálogo, asignación de saldo, comprobantes y errores.
 - **PostgreSQL real:** definiendo `ONBOARDING_TEST_JDBC_URL`, `ONBOARDING_TEST_DB_USER` y
   `ONBOARDING_TEST_DB_PASSWORD`, se ejecutan además las pruebas de pagos y migraciones en un schema
   temporal que se borra al terminar. Usar una base exclusiva de pruebas.
-- **Flutter:** unas 118 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
-  historial y adaptación a pantallas.
+- **Flutter:** unas 148 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
+  historial, gestión y adaptación a pantallas.
 - Las pruebas usan respuestas simuladas del proveedor; la integración real se comprueba con el recorrido
   completo de la app.
 
@@ -590,10 +591,23 @@ El backend se despliega en **Render** con el perfil `render`
 | `GESTOPAGO_AUTH_ENABLED`, `GESTOPAGO_AUTH_ID_DISTRIBUIDOR`, `GESTOPAGO_AUTH_CODIGO_DISPOSITIVO`, `GESTOPAGO_AUTH_PASSWORD` | Autenticación automática con Gesto Pago |
 | `PRODUCT_SERVICE_API_KEY` | API Key del proveedor |
 | `GESTOPAGO_PAYMENTS_ENABLED`, `GESTOPAGO_CRYPTO_SECRET_KEY`, `GESTOPAGO_CRYPTO_IV` | Activar pagos y cifrado exigido por el proveedor |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Comprobantes por correo con la API de Brevo (Render bloquea SMTP en el plan gratuito). El remitente debe estar verificado en Brevo. Sin clave o remitente, solo falla el envío |
 | `WEB_ALLOWED_ORIGINS`, `WEB_SESSION_COOKIE_SAME_SITE` | Origen de la app web y política de la cookie (`None` si web y API están en sitios distintos) |
 
 Detrás del proxy de Render, `server.forward-headers-strategy=native` permite que el límite de login use la
 IP real de cada usuario.
+
+La **web** se publica en Render como Static Site (`https://gestopago-web-va1r.onrender.com`), desde la
+carpeta `frontend` y la rama `main`:
+
+| Campo | Valor |
+| --- | --- |
+| Publish Directory | `build/web` |
+| `API_BASE_URL` | La URL del propio sitio, sin `/` final. Queda fija al compilar: si cambia, hay que desplegar de nuevo |
+| Rewrite | `/api/*` → `https://gestopago-backend-vhlt.onrender.com/api/*` |
+
+Con el rewrite, web y API son el mismo origen para el navegador: la cookie de sesión usa `SameSite=Lax` y
+`WEB_ALLOWED_ORIGINS` es la URL del sitio.
 
 ## 13. Documentación complementaria
 
@@ -615,6 +629,6 @@ IP real de cada usuario.
   categoría se muestra siempre.
 - **Disponibilidad del proveedor:** si Gesto Pago no responde, las compras quedan pendientes o fallan de
   forma controlada; el catálogo sigue disponible desde PostgreSQL o Redis.
-- **Plataformas:** web y móvil comparten el mismo código Flutter (autorizado por el docente).
+- **Plataformas:** web y móvil comparten el mismo código Flutter.
 - **Cuentas internas:** los saldos son de una cuenta interna del sistema, no de un banco real.
 - **Plan gratuito de Render:** el backend se suspende por inactividad y tarda unos segundos en despertar.
