@@ -14,6 +14,9 @@ public interface ClienteService {
 
     ClienteResponse desactivar(Long id);
 
+    /** Devuelve el acceso al cliente; sus cuentas siguen inactivas hasta reactivarlas una por una. */
+    ClienteResponse reactivar(Long id);
+
     /** Datos del cliente con sesion iniciada. */
     ClienteResponse consultarPropio();
 

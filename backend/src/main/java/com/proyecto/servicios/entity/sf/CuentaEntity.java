@@ -72,6 +72,13 @@ public class CuentaEntity {
         }
     }
 
+    public void reactivar(Instant ahora) {
+        if (!activa) {
+            this.activa = true;
+            this.fechaActualizacion = ahora;
+        }
+    }
+
     public UUID getId() { return id; }
     public ClienteEntity getCliente() { return cliente; }
     public String getNumeroCuenta() { return numeroCuenta; }

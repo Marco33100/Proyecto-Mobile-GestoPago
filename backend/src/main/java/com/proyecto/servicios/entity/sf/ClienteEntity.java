@@ -137,6 +137,11 @@ public class ClienteEntity {
         this.fechaActualizacion = fechaActualizacion;
     }
 
+    public void reactivar(Instant fechaActualizacion) {
+        this.activo = true;
+        this.fechaActualizacion = fechaActualizacion;
+    }
+
     public Long getId() { return id; }
     public String getNombreCompleto() {
         return java.util.stream.Stream.of(nombre, segundoNombre, apellidoPaterno, apellidoMaterno)

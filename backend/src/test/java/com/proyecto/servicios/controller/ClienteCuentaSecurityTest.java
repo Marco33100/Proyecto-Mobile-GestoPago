@@ -152,6 +152,23 @@ when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
     }
 
     @Test
+    void soloEjecutivoPuedeReactivar() throws Exception {
+        String numero = "CTA-0123456789ABCDEF0123";
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7))).andExpect(status().isUnauthorized());
+        mvc.perform(parcheCuenta(numero, "{\"activa\":true}")).andExpect(status().isUnauthorized());
+        when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7)).header("Authorization", "Bearer token"))
+                .andExpect(status().isForbidden());
+        mvc.perform(parcheCuenta(numero, "{\"activa\":true}").header("Authorization", "Bearer token"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(clientes, cuentas);
+        when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.EJECUTIVO);
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7)).header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
+        verify(clientes).reactivar(7L);
+    }
+
+    @Test
     void cambiarNumeroPorElDeOtraCuentaValidaOEnviarUsuarioNoConcedeAcceso() throws Exception {
 when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
         for (String numero : List.of("CTA-0123456789ABCDEF0123", "CTA-FFFFFFFFFFFFFFFFFFFF")) {

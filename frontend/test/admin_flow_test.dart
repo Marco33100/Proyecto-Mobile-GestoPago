@@ -327,9 +327,69 @@ void main() {
         return ok({'activa': false});
       });
       addTearDown(client.close);
-      await api(client).deactivateAccount('CTA-TEST');
+      await api(client).setAccountActive('CTA-TEST', false);
     },
   );
+
+  Future<void> openDetail(
+    WidgetTester tester,
+    http.Client client,
+    bool active,
+  ) => tester.pumpWidget(
+    MaterialApp(
+      theme: gestopagoTheme(),
+      home: ClientDetailPage(
+        client: {
+          'id': 7,
+          'nombre': 'Ana',
+          'activo': active,
+          'cuentas': const [
+            {'numeroCuenta': 'CTA-TEST', 'activa': false},
+          ],
+        },
+        api: api(client),
+        authApi: AuthApiService(client),
+      ),
+    ),
+  );
+
+  testWidgets('cliente inactivo solo ofrece reactivar al cliente', (
+    tester,
+  ) async {
+    http.Request? sent;
+    final client = MockClient((request) async {
+      sent = request;
+      return ok({'id': 7, 'activo': true});
+    });
+    addTearDown(client.close);
+    await openDetail(tester, client, false);
+    expect(find.text('Reactivar cuenta'), findsNothing);
+    await tapVisible(tester, find.text('Reactivar cliente'));
+    expect(sent, isNull);
+    await tapVisible(tester, find.text('Confirmar'));
+    expect(sent!.method, 'POST');
+    expect(sent!.url.path, '/api/clientes/reactivar');
+    expect(jsonDecode(sent!.body), {'id': 7});
+  });
+
+  testWidgets('cuenta inactiva de cliente activo se puede reactivar', (
+    tester,
+  ) async {
+    http.Request? sent;
+    final client = MockClient((request) async {
+      sent = request;
+      return ok({'activa': true});
+    });
+    addTearDown(client.close);
+    await openDetail(tester, client, true);
+    await tapVisible(tester, find.text('Reactivar cuenta'));
+    await tapVisible(tester, find.text('Confirmar'));
+    expect(sent!.method, 'PATCH');
+    expect(jsonDecode(sent!.body), {
+      'numeroCuenta': 'CTA-TEST',
+      'cambios': {'activa': true},
+    });
+  });
 
   testWidgets('usuarios pagina conservando los filtros aplicados', (
     tester,

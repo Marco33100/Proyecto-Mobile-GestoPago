@@ -107,4 +107,12 @@ public class ClienteController {
     public ResponseEntity<GenericResponse<ClienteResponse>> desactivar(@Valid @RequestBody ClienteIdRequest request) {
         return ResponseEntity.ok(GenericResponse.exito("Cliente desactivado correctamente", clienteService.desactivar(request.id())));
     }
+
+    @PostMapping(value = "/reactivar", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Reactiva al cliente y su usuario de acceso",
+            description = "Solo EJECUTIVO. Las cuentas siguen inactivas; cada una se reactiva con PATCH /api/cuentas. "
+                    + "Repetirla sobre un cliente activo no cambia nada.")
+    public ResponseEntity<GenericResponse<ClienteResponse>> reactivar(@Valid @RequestBody ClienteIdRequest request) {
+        return ResponseEntity.ok(GenericResponse.exito("Cliente reactivado correctamente", clienteService.reactivar(request.id())));
+    }
 }

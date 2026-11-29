@@ -198,12 +198,52 @@ class CuentaServiceImplTest {
     }
 
     @Test
-    void noSePermiteReactivarONoEnviarEstado() {
-        String numero = "CTA-0123456789ABCDEF0123";
+    void reactivarConservaSaldoYRepetirloNoReescribe() {
+        when(cliente.isActivo()).thenReturn(true);
+        CuentaEntity cuenta = cuentaInactiva();
         var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
-        var estadoAusente = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(null);
+        var response = cuentaService.actualizarEstado(cuenta.getNumeroCuenta(), activar);
+        assertTrue(response.activa());
+        assertEquals(new BigDecimal("100.00"), response.saldo());
+        cuentaService.actualizarEstado(cuenta.getNumeroCuenta(), activar);
+        verify(cuentaRepository).saveAndFlush(cuenta);
+    }
+
+    @Test
+    void noReactivaLaCuentaDeUnClienteInactivo() {
+        CuentaEntity cuenta = cuentaInactiva();
+        String numero = cuenta.getNumeroCuenta();
+        var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
         assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
                 () -> cuentaService.actualizarEstado(numero, activar));
+        assertEquals(false, cuenta.isActiva());
+        verify(cuentaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void bajaSimultaneaDelClienteDevuelveConflicto() {
+        when(cliente.isActivo()).thenReturn(true);
+        CuentaEntity cuenta = cuentaInactiva();
+        when(cuentaRepository.saveAndFlush(cuenta))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("trigger"));
+        String numero = cuenta.getNumeroCuenta();
+        var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
+        assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
+                () -> cuentaService.actualizarEstado(numero, activar));
+    }
+
+    private CuentaEntity cuentaInactiva() {
+        CuentaEntity cuenta = new CuentaEntity(UUID.randomUUID(), cliente,
+                "CTA-0123456789ABCDEF0123", new BigDecimal("100.00"), Instant.now());
+        cuenta.desactivar(Instant.now());
+        when(cuentaRepository.findByNumeroCuentaForUpdate(cuenta.getNumeroCuenta())).thenReturn(cuenta);
+        return cuenta;
+    }
+
+    @Test
+    void noSePermiteOmitirElEstado() {
+        String numero = "CTA-0123456789ABCDEF0123";
+        var estadoAusente = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(null);
         assertThrows(ClienteValidationException.class, () -> cuentaService.actualizarEstado(numero, null));
         assertThrows(ClienteValidationException.class, () -> cuentaService.actualizarEstado(numero, estadoAusente));
         verifyNoInteractions(cuentaRepository);

@@ -70,11 +70,12 @@ public class CuentaController {
     }
 
     @PatchMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Desactiva una cuenta enviando solo activa=false",
-            description = "El numero de cuenta se envia una sola vez en el cuerpo y cambios solo admite activa=false. No se permite modificar "
-                    + "saldo, titular, identificadores ni reactivar. Las propiedades no enviadas se conservan. "
+    @Operation(summary = "Desactiva o reactiva una cuenta enviando solo activa",
+            description = "El numero de cuenta se envia una sola vez en el cuerpo y cambios solo admite activa. No se permite modificar "
+                    + "saldo, titular ni identificadores. Las propiedades no enviadas se conservan. "
                     + "El estado no admite null; {} y activa=null devuelven 400 sin cambios. "
-                    + "Repetir la baja no genera otra escritura.")
+                    + "Reactivar la cuenta de un cliente inactivo devuelve 409. "
+                    + "Repetir el mismo estado no genera otra escritura.")
     public GenericResponse<CuentaResponse> actualizarEstado(
             @Valid @RequestBody ModificarEstadoCuentaRequest request) {
         return GenericResponse.exito("Estado de cuenta actualizado correctamente",
