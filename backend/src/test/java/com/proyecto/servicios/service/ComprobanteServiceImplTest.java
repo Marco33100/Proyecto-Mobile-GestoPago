@@ -42,6 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class ComprobanteServiceImplTest {
     private final PagoService pagos = mock(PagoService.class);
     private final BrevoClient brevo = mock(BrevoClient.class);
@@ -68,7 +69,7 @@ class ComprobanteServiceImplTest {
         assertThat(correo.getValue().sender()).isEqualTo(new CorreoRequest.Remitente("Gestopago", "remitente@example.com"));
         assertThat(correo.getValue().htmlContent())
                 .contains("Tarjeta &lt;b&gt;", "$1,250.50 MXN", "15/11/2026 10:32", "TX-1", "AUT-1", "9876-5432",
-                        "Atención a clientes 800-000-0000", "•••• 0001")
+                        "Atención a clientes 800-000-0000", "•••• 0001", "el PIN esta pendiente")
                 .doesNotContain("<b>", "00000000000000000001", "null");
         assertThat(correo.getValue().toString()).doesNotContain("9876");
     }
@@ -89,6 +90,29 @@ class ComprobanteServiceImplTest {
         verifyNoInteractions(brevo);
         doThrow(new IllegalStateException("Brevo respondio HTTP 401")).when(brevo).enviar(any(), any());
         assertEstado(HttpStatus.SERVICE_UNAVAILABLE, servicio("clave"));
+    }
+
+    @Test
+    void elLogNuncaMuestraLaClaveAunqueElErrorLaIncluya(
+            org.springframework.boot.test.system.CapturedOutput salida) {
+        when(pagos.consultar(request)).thenReturn(pago("APLICADO"));
+        doThrow(new IllegalArgumentException("invalid header value: clave-secreta")).when(brevo).enviar(any(), any());
+        assertEstado(HttpStatus.SERVICE_UNAVAILABLE, servicio("clave-secreta"));
+        assertThat(salida).contains("Comprobante no enviado").doesNotContain("clave-secreta");
+    }
+
+    @Test
+    void porHttpUnaCompraNoExitosaExplicaElMotivo() throws Exception {
+        when(pagos.consultar(request)).thenReturn(pago("PENDIENTE"));
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
+                        new com.proyecto.servicios.controller.PagoController(pagos, mock(SegundoFactorService.class), servicio("clave")))
+                .setControllerAdvice(new com.proyecto.servicios.controller.PagoExceptionHandler()).build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/pagos/comprobante")
+                        .accept("application/json").contentType("application/json").content("{\"pagoId\":\"" + request.pagoId() + "\"}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("mensaje")
+                        .value("El comprobante solo se envia para compras exitosas."));
+        verifyNoInteractions(brevo);
     }
 
     @Test
@@ -136,7 +160,7 @@ class ComprobanteServiceImplTest {
     private PagoResponse pago(String estado) {
         return new PagoResponse(request.pagoId(), estado, "ABC123XYZ0", "00000000000000000001", "Tarjeta <b>",
                 new BigDecimal("1250.50"), BigDecimal.ZERO, null, "TX-1", "AUT-1", "9876-5432",
-                "Atención a clientes 800-000-0000", null, null, null, null, null, null, false,
+                "Atención a clientes 800-000-0000", "Pago aplicado; el PIN esta pendiente", null, null, null, null, null, false,
                 Instant.parse("2026-11-15T16:32:00Z"));
     }
 }

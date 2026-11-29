@@ -63,13 +63,15 @@ public class ComprobanteServiceImpl implements ComprobanteService {
             log.warn("Comprobante no enviado: falta configurar BREVO_API_KEY o BREVO_SENDER_EMAIL");
             throw new PagoException(HttpStatus.SERVICE_UNAVAILABLE, "Correo no configurado");
         }
+        // shortcut: sin tope diario por cliente; agregarlo si alguien agota los 300 correos al dia de Brevo.
         limiter.checkAccount("comprobante:" + actor.userId());
         try {
             brevo.enviar(apiKey, new CorreoRequest(new CorreoRequest.Remitente(nombreRemitente, remitente),
                     List.of(new CorreoRequest.Destinatario(actor.email())),
                     "Comprobante de tu compra", html(pago)));
         } catch (RuntimeException exception) {
-            log.warn("Brevo no acepto el comprobante: {}", exception.getMessage());
+            // Solo la clase: un error de encabezado invalido puede traer la clave en su mensaje.
+            log.warn("Comprobante no enviado: {}", exception.getClass().getSimpleName());
             throw new PagoException(HttpStatus.SERVICE_UNAVAILABLE, "Correo no disponible");
         }
         return new ComprobanteEnviado(actor.email());
@@ -91,7 +93,8 @@ public class ComprobanteServiceImpl implements ComprobanteService {
         fila(filas, "Soporte", pago.leyenda());
         return "<div style=\"font-family:Arial,sans-serif;max-width:560px;color:#173d2c\">"
                 + "<h2>Compra exitosa</h2><table style=\"width:100%;border-collapse:collapse\">" + filas
-                + "</table><p style=\"color:#5f6b63;font-size:13px\">Conserva este comprobante. "
+                + "</table><p>" + HtmlUtils.htmlEscape(pago.aviso(), "UTF-8") + "</p>"
+                + "<p style=\"color:#5f6b63;font-size:13px\">"
                 + "Si incluye un PIN, no lo compartas: quien lo tenga puede usarlo.</p></div>";
     }
 
