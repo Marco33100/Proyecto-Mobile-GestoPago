@@ -430,24 +430,39 @@ class ClientDetailPage extends StatefulWidget {
 class _ClientDetailPageState extends State<ClientDetailPage> {
   bool _busy = false;
   String? _error;
-  Future<void> _deactivate({String? account}) async {
-    final confirmed = await confirmManagementAction(
-      context,
-      account == null ? 'Desactivar cliente' : 'Desactivar cuenta',
-      account == null
-          ? 'Se desactivará el cliente y sus cuentas. ¿Deseas continuar?'
-          : 'La cuenta dejará de permitir operaciones. No se cambia su saldo.',
-    );
+  Future<void> _setActive(bool active, {String? account}) async {
+    final (title, message) = switch ((active, account == null)) {
+      (false, true) => (
+        'Desactivar cliente',
+        'Se desactivará el cliente y sus cuentas. ¿Deseas continuar?',
+      ),
+      (false, false) => (
+        'Desactivar cuenta',
+        'La cuenta dejará de permitir operaciones. No se cambia su saldo.',
+      ),
+      (true, true) => (
+        'Reactivar cliente',
+        'El cliente podrá iniciar sesión de nuevo. Sus cuentas siguen inactivas: reactívalas después, una por una.',
+      ),
+      (true, false) => (
+        'Reactivar cuenta',
+        'La cuenta volverá a permitir operaciones. No se cambia su saldo.',
+      ),
+    };
+    final confirmed = await confirmManagementAction(context, title, message);
     if (!confirmed || !mounted || _busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      if (account == null) {
-        await widget.api.deactivateClient(widget.client['id'] as int);
+      if (account != null) {
+        await widget.api.setAccountActive(account, active);
       } else {
-        await widget.api.deactivateAccount(account);
+        final id = widget.client['id'] as int;
+        await (active
+            ? widget.api.reactivateClient(id)
+            : widget.api.deactivateClient(id));
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -563,14 +578,20 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                         ? 'Cuenta activa'
                         : 'Cuenta inactiva',
                   ),
-                  if (account['activa'] == true)
+                  // El servidor no reactiva cuentas de un cliente inactivo.
+                  if (account['activa'] == true || client['activo'] == true)
                     TextButton(
                       onPressed: _busy
                           ? null
-                          : () => _deactivate(
+                          : () => _setActive(
+                              account['activa'] != true,
                               account: account['numeroCuenta'] as String,
                             ),
-                      child: const Text('Desactivar cuenta'),
+                      child: Text(
+                        account['activa'] == true
+                            ? 'Desactivar cuenta'
+                            : 'Reactivar cuenta',
+                      ),
                     ),
                 ],
               ),
@@ -587,10 +608,12 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
             ),
           ),
         ),
-        if (client['activo'] == true)
+        if (client['activo'] case final bool active)
           TextButton(
-            onPressed: _busy ? null : () => _deactivate(),
-            child: const Text('Desactivar cliente y cuentas'),
+            onPressed: _busy ? null : () => _setActive(!active),
+            child: Text(
+              active ? 'Desactivar cliente y cuentas' : 'Reactivar cliente',
+            ),
           ),
       ],
     );

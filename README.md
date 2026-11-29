@@ -41,7 +41,7 @@ todas se validan en el backend.
 | **Catálogo** | Consultar los productos reales de Gesto Pago agrupados por servicio y **categoría**; buscar (sin importar acentos); ver nombre, descripción, precio, imagen (logo del servicio o, si no tiene, sus iniciales; con ícono de categoría) y **disponibilidad** para compra. |
 | **Compra** | Elegir un producto, revisar sus datos y precio, **confirmar** y autorizar con el código TOTP. El resultado se distingue claramente: **compra exitosa, rechazada, pendiente o error de comunicación**, con confirmación visual. |
 | **Historial** | Consultar solo las **compras exitosas**: fecha y hora, producto, importe, referencia de la transacción y detalle (autorización, folio, PIN oculto por seguridad). |
-| **Gestión (ejecutivos)** | Registrar clientes (con su cuenta interna y usuario), buscarlos, consultar cuentas, dar de baja y conciliar pagos inciertos con doble aprobación. |
+| **Gestión (ejecutivos)** | Registrar clientes (con su cuenta interna y usuario), buscarlos, consultar cuentas, dar de baja, reactivar y conciliar pagos inciertos con doble aprobación. |
 
 Roles: `CLIENTE` (compra y consulta lo propio) y `EJECUTIVO` (administra clientes). Un cliente nunca puede
 ver ni operar datos de otro.
@@ -234,8 +234,9 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | POST | `/api/clientes/consulta` | Ejecutivo | Búsqueda de clientes |
 | PUT | `/api/clientes` | Ejecutivo | Actualizar cliente |
 | DELETE | `/api/clientes` | Ejecutivo | Baja lógica del cliente |
+| POST | `/api/clientes/reactivar` | Ejecutivo | Reactiva al cliente y su acceso (`{"id": 7}`); sus cuentas se reactivan aparte |
 | POST | `/api/cuentas/activas/consulta` | Ejecutivo | Cuentas activas |
-| PATCH | `/api/cuentas` | Ejecutivo | Desactivar una cuenta |
+| PATCH | `/api/cuentas` | Ejecutivo | Desactivar o reactivar una cuenta (`activa`); **409** si se reactiva la de un cliente inactivo |
 | POST | `/api/usuarios/busqueda` | Ejecutivo | Búsqueda de usuarios |
 | POST | `/api/pagos/conciliacion/*` | Ejecutivo habilitado | Conciliación con doble aprobación |
 

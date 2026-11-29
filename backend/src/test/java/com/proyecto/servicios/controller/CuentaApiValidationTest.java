@@ -119,11 +119,12 @@ for (String body : List.of("", "null", "{}", "{\"cambios\":null}", "{\"numeroCue
     }
 
     @Test
-    void reactivarDevuelveConflictoDeNegocioNoErrorInterno() throws Exception {
+    void reactivarConClienteInactivoDevuelveConflictoDeNegocioNoErrorInterno() throws Exception {
         when(cuentas.actualizarEstado(NUMERO, new ActualizarEstadoCuentaRequest(true)))
-                .thenThrow(new CuentaConflictException("La reactivacion de cuentas no esta permitida"));
+                .thenThrow(new CuentaConflictException("Reactiva primero al cliente"));
         mvc.perform(parcheCuenta(NUMERO, "{\"activa\":true}"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("codigo").value(2));
+                .andExpect(status().isConflict()).andExpect(jsonPath("codigo").value(2))
+                .andExpect(jsonPath("mensaje").value("Reactiva primero al cliente"));
     }
 
     @Test

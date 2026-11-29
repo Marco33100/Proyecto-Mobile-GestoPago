@@ -111,10 +111,29 @@ public class CuentaServiceImpl implements CuentaService {
         if (request == null || request.activa() == null) {
             throw new ClienteValidationException("El campo activa es obligatorio");
         }
-        if (request.activa()) {
-            throw new CuentaConflictException("La reactivacion de cuentas no esta permitida");
+        return request.activa() ? reactivarNormalizada(numeroNormalizado) : desactivarNormalizada(numeroNormalizado);
+    }
+
+    private CuentaResponse reactivarNormalizada(String numeroNormalizado) {
+        try {
+            CuentaEntity cuenta = cuentaRepository.findByNumeroCuentaForUpdate(numeroNormalizado);
+            if (cuenta == null) {
+                throw new CuentaNoEncontradaException("No existe la cuenta solicitada");
+            }
+            if (!cuenta.isActiva()) {
+                if (!cuenta.getCliente().isActivo()) {
+                    throw new CuentaConflictException("Reactiva primero al cliente para poder reactivar su cuenta");
+                }
+                cuenta.reactivar(Instant.now());
+                cuentaRepository.saveAndFlush(cuenta);
+            }
+            return responseMapper.toCuentaResponse(cuenta);
+        } catch (OptimisticLockingFailureException exception) {
+            throw exception;
+        } catch (DataAccessException exception) {
+            log.error("Error al reactivar cuenta: {}", exception.getClass().getSimpleName());
+            throw new CuentaPersistenceException("No fue posible reactivar la cuenta", exception);
         }
-        return desactivarNormalizada(numeroNormalizado);
     }
 
     @Override

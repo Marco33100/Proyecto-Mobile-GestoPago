@@ -334,6 +334,31 @@ class ClienteUsuarioTransactionTest {
     }
 
     @Test
+    void reactivarExigePrimeroAlClienteYDevuelveElAcceso() {
+        var cliente = registro(usuarios).registrar(request());
+        UserEntity usuario = usuarios.findByEmail("marco@example.com").orElseThrow();
+        var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
+        var servicioCuentas = proxy(new CuentaServiceImpl(cuentas, new CuentaProperties(),
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
+        var servicioClientes = proxy(new ClienteServiceImpl(clientes, domicilios, cuentas,
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class), usuarios, sesiones,
+                mock(ApplicationEventPublisher.class), mock(com.proyecto.servicios.service.CatalogoService.class)),
+                com.proyecto.servicios.service.ClienteService.class);
+        var activar = new ActualizarEstadoCuentaRequest(true);
+        servicioClientes.desactivar(cliente.id());
+        assertThatThrownBy(() -> servicioCuentas.actualizarEstado(numero, activar))
+                .isInstanceOf(com.proyecto.servicios.exception.cliente.CuentaConflictException.class);
+
+        servicioClientes.reactivar(cliente.id());
+        assertThat(clientes.findClienteById(cliente.id()).isActivo()).isTrue();
+        assertThat(usuarios.findById(usuario.getId()).orElseThrow().isEnabled()).isTrue();
+        assertThat(cuentas.findByNumeroCuenta(numero).isActiva()).isFalse();
+
+        servicioCuentas.actualizarEstado(numero, activar);
+        assertThat(cuentas.findByNumeroCuenta(numero).isActiva()).isTrue();
+    }
+
+    @Test
     void falloAlGuardarPatchRevierteEstadoFechaVersionYConservaSaldo() {
         var cliente = registro(usuarios).registrar(request());
         var cuenta = cuentas.findAllByClienteId(cliente.id()).get(0);

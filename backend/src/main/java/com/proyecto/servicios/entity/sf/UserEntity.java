@@ -105,6 +105,11 @@ public class UserEntity {
         this.updatedAt = Instant.now();
     }
 
+    public void reactivar() {
+        this.enabled = true;
+        this.updatedAt = Instant.now();
+    }
+
     public void cambiarContrasena(String hash, Instant fechaActualizacion) {
         this.passwordHash = java.util.Objects.requireNonNull(hash, "El hash es obligatorio");
         this.updatedAt = fechaActualizacion;

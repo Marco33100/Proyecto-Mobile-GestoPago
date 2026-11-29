@@ -41,9 +41,8 @@ public class GlobalApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(CuentaConflictException.class)
-    ResponseEntity<Object> conflictoCuenta(HttpServletRequest request) {
-        return response(HttpStatus.CONFLICT,
-                "La reactivacion de cuentas no esta permitida", new HttpHeaders());
+    ResponseEntity<Object> conflictoCuenta(CuentaConflictException exception, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, exception.getMessage(), new HttpHeaders());
     }
 
     @ExceptionHandler(ClienteValidationException.class)

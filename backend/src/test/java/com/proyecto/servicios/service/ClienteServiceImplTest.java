@@ -211,6 +211,27 @@ class ClienteServiceImplTest {
         verify(eventPublisher).publishEvent(any(UsuarioClienteModificadoEvent.class));
     }
 
+    @Test
+    void reactivarDevuelveElAccesoSinTocarLasCuentasYRepetirloNoReescribe() {
+        ClienteEntity cliente = cliente();
+        cliente.desactivar(Instant.now());
+        UserEntity usuario = new UserEntity(UUID.randomUUID(), cliente.getCorreo(), "hash",
+                cliente.getNombreCompleto(), cliente, Instant.now());
+        usuario.desactivar();
+        when(userRepository.findByClienteIdForUpdate(cliente.getId())).thenReturn(usuario);
+        when(clienteRepository.findByIdForUpdate(cliente.getId())).thenReturn(cliente);
+        when(domicilioRepository.findByClienteId(cliente.getId())).thenReturn(domicilio(cliente));
+        when(cuentaRepository.findAllByClienteId(cliente.getId())).thenReturn(List.of());
+
+        assertTrue(clienteService.reactivar(cliente.getId()).activo());
+        assertTrue(clienteService.reactivar(cliente.getId()).activo());
+
+        assertTrue(usuario.isEnabled());
+        verify(clienteRepository).saveAndFlush(cliente);
+        verify(userRepository).saveAndFlush(usuario);
+        verify(cuentaRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+    }
+
     private ClienteEntity cliente() {
         ClienteEntity cliente = new ClienteEntity(new ClienteEntity.Nombre("Marco", null, "Morales", "Martinez"),
                 new ClienteEntity.Perfil(LocalDate.of(1990, 1, 1), Sexo.MASCULINO, "Mexicana", EstadoCivil.SOLTERO, null),

@@ -114,6 +114,7 @@ class ClienteMethodSecurityTest {
                 () -> servicio.consultar(correo), () -> servicio.consultar(filtros),
                 () -> servicio.consultar(new ConsultaClientesRequest()),
                 () -> servicio.actualizar(2L, null), () -> servicio.desactivar(2L),
+                () -> servicio.reactivar(2L),
                 () -> registro.registrar(null));
     }
 

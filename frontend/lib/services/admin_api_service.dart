@@ -65,11 +65,16 @@ class AdminApiService {
     return api.update('/api/clientes', {'id': id}, method: 'DELETE');
   }
 
-  Future<Map<String, dynamic>> deactivateAccount(String account) {
+  Future<Map<String, dynamic>> reactivateClient(int id) {
+    _requireExecutive();
+    return api.request('/api/clientes/reactivar', {'id': id});
+  }
+
+  Future<Map<String, dynamic>> setAccountActive(String account, bool active) {
     _requireExecutive();
     return api.update('/api/cuentas', {
       'numeroCuenta': account,
-      'cambios': {'activa': false},
+      'cambios': {'activa': active},
     }, method: 'PATCH');
   }
 
