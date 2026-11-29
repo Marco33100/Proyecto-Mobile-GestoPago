@@ -396,7 +396,10 @@ void main() {
     }
 
     await assign('0');
-    expect(find.text('Escribe un monto mayor que cero'), findsOneWidget);
+    expect(
+      find.text('Escribe un monto mayor que cero, por ejemplo 150.50'),
+      findsOneWidget,
+    );
     await tapVisible(tester, find.text('Volver'));
 
     await assign('150.5');

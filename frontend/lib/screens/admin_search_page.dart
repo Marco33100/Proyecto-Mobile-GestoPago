@@ -489,6 +489,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                   inputFormatters: InputFilters.forField('monto'),
                   decoration: const InputDecoration(
                     labelText: 'Monto a sumar',
+                    errorMaxLines: 2,
                     prefixText: '\$ ',
                   ),
                   onChanged: (value) => amount = value,
@@ -497,7 +498,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                       RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(value ?? '') &&
                           RegExp('[1-9]').hasMatch(value!)
                       ? null
-                      : 'Escribe un monto mayor que cero',
+                      : 'Escribe un monto mayor que cero, por ejemplo 150.50',
                 ),
               ],
             ),
