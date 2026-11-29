@@ -28,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,7 @@ import java.util.UUID;
 public class CuentaServiceImpl implements CuentaService {
 
     private static final String PREFIJO_CUENTA = "CTA-";
+    private static final String CLIENTE_INACTIVO = "Reactiva primero al cliente para poder reactivar su cuenta";
 
     private final CuentaRepository cuentaRepository;
     private final CuentaProperties cuentaProperties;
@@ -79,27 +81,35 @@ public class CuentaServiceImpl implements CuentaService {
     @PreAuthorize("hasRole('EJECUTIVO')")
     @Transactional(transactionManager = "sfTransactionManager")
     public CuentaResponse desactivar(String numeroCuenta) {
-        return desactivarNormalizada(normalizarNumeroCuenta(numeroCuenta));
+        return cambiarEstado(normalizarNumeroCuenta(numeroCuenta), false);
     }
 
     // Ambos puntos de entrada tienen autorizacion y transaccion propias; no dependen de auto-invocacion AOP.
-    private CuentaResponse desactivarNormalizada(String numeroNormalizado) {
+    private CuentaResponse cambiarEstado(String numeroNormalizado, boolean activa) {
         try {
             CuentaEntity cuenta = cuentaRepository.findByNumeroCuentaForUpdate(numeroNormalizado);
             if (cuenta == null) {
                 throw new CuentaNoEncontradaException("No existe la cuenta solicitada");
             }
-            if (cuenta.isActiva()) {
-                cuenta.desactivar(Instant.now());
+            if (cuenta.isActiva() != activa) {
+                if (activa && !cuenta.getCliente().isActivo()) {
+                    throw new CuentaConflictException(CLIENTE_INACTIVO);
+                }
+                if (activa) cuenta.reactivar(Instant.now());
+                else cuenta.desactivar(Instant.now());
                 cuentaRepository.saveAndFlush(cuenta);
             }
-            // No modificar cliente, usuario, saldo ni sesiones al suspender una cuenta.
+            // No modificar cliente, usuario, saldo ni sesiones al cambiar el estado de una cuenta.
             return responseMapper.toCuentaResponse(cuenta);
         } catch (OptimisticLockingFailureException exception) {
             throw exception;
         } catch (DataAccessException exception) {
-            log.error("Error al desactivar cuenta: {}", exception.getClass().getSimpleName());
-            throw new CuentaPersistenceException("No fue posible desactivar la cuenta", exception);
+            // Trigger validar_cuenta_cliente_activo: el cliente se dio de baja durante esta operacion.
+            if (activa && exception instanceof DataIntegrityViolationException) {
+                throw new CuentaConflictException(CLIENTE_INACTIVO);
+            }
+            log.error("Error al cambiar el estado de la cuenta: {}", exception.getClass().getSimpleName());
+            throw new CuentaPersistenceException("No fue posible cambiar el estado de la cuenta", exception);
         }
     }
 
@@ -111,29 +121,7 @@ public class CuentaServiceImpl implements CuentaService {
         if (request == null || request.activa() == null) {
             throw new ClienteValidationException("El campo activa es obligatorio");
         }
-        return request.activa() ? reactivarNormalizada(numeroNormalizado) : desactivarNormalizada(numeroNormalizado);
-    }
-
-    private CuentaResponse reactivarNormalizada(String numeroNormalizado) {
-        try {
-            CuentaEntity cuenta = cuentaRepository.findByNumeroCuentaForUpdate(numeroNormalizado);
-            if (cuenta == null) {
-                throw new CuentaNoEncontradaException("No existe la cuenta solicitada");
-            }
-            if (!cuenta.isActiva()) {
-                if (!cuenta.getCliente().isActivo()) {
-                    throw new CuentaConflictException("Reactiva primero al cliente para poder reactivar su cuenta");
-                }
-                cuenta.reactivar(Instant.now());
-                cuentaRepository.saveAndFlush(cuenta);
-            }
-            return responseMapper.toCuentaResponse(cuenta);
-        } catch (OptimisticLockingFailureException exception) {
-            throw exception;
-        } catch (DataAccessException exception) {
-            log.error("Error al reactivar cuenta: {}", exception.getClass().getSimpleName());
-            throw new CuentaPersistenceException("No fue posible reactivar la cuenta", exception);
-        }
+        return cambiarEstado(numeroNormalizado, request.activa());
     }
 
     @Override

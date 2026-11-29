@@ -359,6 +359,35 @@ class ClienteUsuarioTransactionTest {
     }
 
     @Test
+    void bajaDelClienteDuranteLaReactivacionDeSuCuentaDevuelveConflicto() throws Exception {
+        // El trigger solo existe en PostgreSQL.
+        org.junit.jupiter.api.Assumptions.assumeTrue(postgresSchema != null);
+        var cliente = registro(usuarios).registrar(request());
+        var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
+        // Igual que Spring Data en la aplicacion: traduce los errores de Hibernate.
+        var traductor = new ProxyFactory(cuentas);
+        traductor.addAdvice(new org.springframework.dao.support.PersistenceExceptionTranslationInterceptor(
+                new org.springframework.orm.hibernate5.HibernateExceptionTranslator()));
+        var servicio = proxy(new CuentaServiceImpl((CuentaRepository) traductor.getProxy(), new CuentaProperties(),
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
+        servicio.actualizarEstado(numero, new ActualizarEstadoCuentaRequest(false));
+
+        var reactivacion = new TransactionTemplate(transactionManager).execute(status -> {
+            clientes.findByIdForUpdate(cliente.id()).desactivar(Instant.now());
+            clientes.flush();
+            var intento = java.util.concurrent.CompletableFuture.supplyAsync(() ->
+                    servicio.actualizarEstado(numero, new ActualizarEstadoCuentaRequest(true)));
+            // Sigue esperando al cliente bloqueado: ya lo leyo activo y quedo detenida en el trigger.
+            assertThatThrownBy(() -> intento.get(1, java.util.concurrent.TimeUnit.SECONDS))
+                    .isInstanceOf(java.util.concurrent.TimeoutException.class);
+            return intento;
+        });
+        assertThatThrownBy(() -> reactivacion.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                .hasCauseInstanceOf(com.proyecto.servicios.exception.cliente.CuentaConflictException.class);
+        assertThat(cuentas.findByNumeroCuenta(numero).isActiva()).isFalse();
+    }
+
+    @Test
     void falloAlGuardarPatchRevierteEstadoFechaVersionYConservaSaldo() {
         var cliente = registro(usuarios).registrar(request());
         var cuenta = cuentas.findAllByClienteId(cliente.id()).get(0);

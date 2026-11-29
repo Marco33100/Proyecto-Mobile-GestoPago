@@ -220,6 +220,18 @@ class CuentaServiceImplTest {
         verify(cuentaRepository, never()).saveAndFlush(any());
     }
 
+    @Test
+    void bajaSimultaneaDelClienteDevuelveConflicto() {
+        when(cliente.isActivo()).thenReturn(true);
+        CuentaEntity cuenta = cuentaInactiva();
+        when(cuentaRepository.saveAndFlush(cuenta))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("trigger"));
+        String numero = cuenta.getNumeroCuenta();
+        var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
+        assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
+                () -> cuentaService.actualizarEstado(numero, activar));
+    }
+
     private CuentaEntity cuentaInactiva() {
         CuentaEntity cuenta = new CuentaEntity(UUID.randomUUID(), cliente,
                 "CTA-0123456789ABCDEF0123", new BigDecimal("100.00"), Instant.now());

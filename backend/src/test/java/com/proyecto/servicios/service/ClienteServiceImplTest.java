@@ -232,6 +232,25 @@ class ClienteServiceImplTest {
         verify(cuentaRepository, org.mockito.Mockito.never()).saveAndFlush(any());
     }
 
+    @Test
+    void reactivarClienteInexistenteNoGuarda() {
+        assertThrows(ClienteNoEncontradoException.class, () -> clienteService.reactivar(99L));
+        verify(clienteRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void reactivarClienteSinUsuarioDeAccesoNoFalla() {
+        ClienteEntity cliente = cliente();
+        cliente.desactivar(Instant.now());
+        when(clienteRepository.findByIdForUpdate(cliente.getId())).thenReturn(cliente);
+        when(domicilioRepository.findByClienteId(cliente.getId())).thenReturn(domicilio(cliente));
+        when(cuentaRepository.findAllByClienteId(cliente.getId())).thenReturn(List.of());
+
+        assertTrue(clienteService.reactivar(cliente.getId()).activo());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
     private ClienteEntity cliente() {
         ClienteEntity cliente = new ClienteEntity(new ClienteEntity.Nombre("Marco", null, "Morales", "Martinez"),
                 new ClienteEntity.Perfil(LocalDate.of(1990, 1, 1), Sexo.MASCULINO, "Mexicana", EstadoCivil.SOLTERO, null),
