@@ -222,6 +222,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | POST | `/api/pagos/preparar` | Cliente | Prepara una compra (no cobra) |
 | POST | `/api/pagos/autorizar` | Cliente | Autoriza con TOTP y envía a Gesto Pago |
 | POST | `/api/pagos/consulta` | Cliente | Estado y comprobante de una compra |
+| POST | `/api/pagos/comprobante` | Cliente | Envía el comprobante de una compra exitosa propia (`pagoId`) al correo de la sesión, con PIN y leyenda de soporte. **409** si no es exitosa, **429** con más de 5 envíos en 5 minutos, **503** si el correo no está disponible |
 | POST | `/api/pagos/cancelar` | Cliente | Cancela una compra aún no enviada |
 | POST | `/api/pagos/historial` | Cliente | Movimientos paginados con su estado; `filtro`: `EXITOSAS` (por omisión, solo compras confirmadas), `RECHAZADAS`, `PENDIENTES` o `TODOS` |
 | POST | `/api/usuarios/consulta` | Autenticado | Perfil propio |
@@ -590,6 +591,7 @@ El backend se despliega en **Render** con el perfil `render`
 | `GESTOPAGO_AUTH_ENABLED`, `GESTOPAGO_AUTH_ID_DISTRIBUIDOR`, `GESTOPAGO_AUTH_CODIGO_DISPOSITIVO`, `GESTOPAGO_AUTH_PASSWORD` | Autenticación automática con Gesto Pago |
 | `PRODUCT_SERVICE_API_KEY` | API Key del proveedor |
 | `GESTOPAGO_PAYMENTS_ENABLED`, `GESTOPAGO_CRYPTO_SECRET_KEY`, `GESTOPAGO_CRYPTO_IV` | Activar pagos y cifrado exigido por el proveedor |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Comprobantes por correo con la API de Brevo (Render bloquea SMTP en el plan gratuito). El remitente debe estar verificado en Brevo. Sin clave o remitente, solo falla el envío |
 | `WEB_ALLOWED_ORIGINS`, `WEB_SESSION_COOKIE_SAME_SITE` | Origen de la app web y política de la cookie (`None` si web y API están en sitios distintos) |
 
 Detrás del proxy de Render, `server.forward-headers-strategy=native` permite que el límite de login use la

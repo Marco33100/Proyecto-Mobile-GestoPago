@@ -318,8 +318,7 @@ public class PagoLedger {
         var orden = Sort.by(Sort.Order.desc("enviadoEn").nullsLast(), Sort.Order.desc("creadoEn"), Sort.Order.desc("id"));
         return tx.execute(status -> PaginaResponse.desde(pagos
                 .findByUsuarioIdAndEstadoIn(actor, estados, PageRequest.of(pagina, tamanio, orden))
-                .map(p -> new CompraResponse(p.getId(), p.getConcepto(), p.getMonto(),
-                        p.getEnviadoEn() != null ? p.getEnviadoEn() : p.getCreadoEn(),
+                .map(p -> new CompraResponse(p.getId(), p.getConcepto(), p.getMonto(), fecha(p),
                         p.getIdTransaccion(), p.getAutorizacion(), p.getNumeroCuenta(), p.getEstado().name()))));
     }
     public PagoResponse cancelar(UUID id, UUID actor) {
@@ -358,6 +357,10 @@ public class PagoLedger {
         }
         String aviso = avisoEstado(pago, pin);
         var payload = leerPayload(pago);
+        // confirmTx y algunas ventas no traen leyenda: el proveedor pide imprimir la del producto.
+        if (pago.getEstado() == PagoEntity.Estado.APLICADO && (leyenda == null || leyenda.isBlank()))
+            leyenda = productos.findById(payload.path(CAMPO_ID_PRODUCTO).asInt())
+                    .map(com.proyecto.servicios.entity.gestopago.ProductEntity::getLegend).orElse(null);
         BigDecimal deuda = saldoReferencia(pago);
         var regla = reglaReferencia(payload);
         boolean esTipo4 = esReferencia(pago, payload);
@@ -369,7 +372,10 @@ public class PagoLedger {
         return new PagoResponse(pago.getId(), pago.getEstado().name(), pago.getUpc(), pago.getNumeroCuenta(), pago.getConcepto(),
                 pago.getMonto(), BigDecimal.ZERO,
                 pago.getVenceEn(), pago.getIdTransaccion(), pago.getAutorizacion(), pin, leyenda, aviso, telefono, referencia,
-                deuda, pago.getConsultaReferenciaEn(), modalidadReferencia(esTipo4, regla), disponible);
+                deuda, pago.getConsultaReferenciaEn(), modalidadReferencia(esTipo4, regla), disponible, fecha(pago));
+    }
+    private static Instant fecha(PagoEntity pago) {
+        return pago.getEnviadoEn() != null ? pago.getEnviadoEn() : pago.getCreadoEn();
     }
     private String avisoEstado(PagoEntity pago, String pin) {
         String aviso = switch (pago.getEstado()) {

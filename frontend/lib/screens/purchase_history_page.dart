@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../utils/display_format.dart';
 import '../utils/money_format.dart';
 import '../widgets/management_layout.dart';
+import '../widgets/send_receipt_button.dart';
 import '../widgets/status_message.dart';
 import '../widgets/surfaces.dart';
 
@@ -383,6 +384,8 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
             _row('Instrucciones', data['leyenda']),
           ],
         ),
+        if (_detail?['estado'] == 'APLICADO')
+          SendReceiptButton(api: widget.api, paymentId: data['pagoId']),
       ],
     );
   }

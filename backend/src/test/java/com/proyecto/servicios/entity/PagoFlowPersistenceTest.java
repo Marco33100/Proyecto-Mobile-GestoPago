@@ -174,6 +174,25 @@ class PagoFlowPersistenceTest {
                 com.proyecto.servicios.model.pago.HistorialRequest.Filtro.RECHAZADAS.estados()).contenido())
                 .extracting(CompraResponse::estado).containsExactly("RECHAZADO");
     }
+    @Test void comprobanteSinLeyendaUsaLaDelProductoYLaDeLaVentaTienePrioridad() {
+        tx.executeWithoutResult(status -> {
+            var producto = productos.findById(1).orElseThrow();
+            producto.setLegend("Soporte del producto"); productos.saveAndFlush(producto);
+        });
+        var sinLeyenda = ledger.preparar(request("20", "REF-A"), actor).pago();
+        assertThat(sinLeyenda.leyenda()).isNull();
+        ledger.autorizar(codigoPara(sinLeyenda), actor);
+        ledger.registrarResultadoEnvio(sinLeyenda.pagoId(), aplicadoCon("1001", "20"));
+        assertThat(ledger.consultar(sinLeyenda.pagoId(), actor).leyenda()).isEqualTo("Soporte del producto");
+        assertThat(ledger.consultar(sinLeyenda.pagoId(), actor).fecha()).isNotNull();
+
+        var conLeyenda = ledger.preparar(request("15", "REF-B"), actor).pago();
+        ledger.autorizar(codigoPara(conLeyenda), actor);
+        ledger.registrarResultadoEnvio(conLeyenda.pagoId(), new PagoGateway.Respuesta(PagoGateway.Estado.APLICADO, "01",
+                "1002", "456", new BigDecimal("15"), new BigDecimal("6.00"), null, "Soporte de la venta",
+                "<RESPONSE><MENSAJE><CODIGO>01</CODIGO><legend>Soporte de la venta</legend></MENSAJE></RESPONSE>"));
+        assertThat(ledger.consultar(conLeyenda.pagoId(), actor).leyenda()).isEqualTo("Soporte de la venta");
+    }
     @Test void retieneSinCobrarYConfirmaUnaSolaVezSinComisionAdicional() {
         var pago = ledger.preparar(request("20.00"), actor).pago(); saldo("100", "0");
         assertThat(pago.comisionCliente()).isZero();
