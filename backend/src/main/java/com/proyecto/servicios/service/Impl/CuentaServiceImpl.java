@@ -160,6 +160,7 @@ public class CuentaServiceImpl implements CuentaService {
             throw exception;
         } catch (DataIntegrityViolationException exception) {
             // Solicitud repetida a la vez en otra cuenta, o saldo fuera de numeric(19,2).
+            log.warn("Asignacion de saldo rechazada por la base: {}", exception.getMostSpecificCause().getClass().getSimpleName());
             throw new CuentaConflictException("No fue posible asignar el saldo; revisa el monto e intenta otra vez");
         } catch (DataAccessException exception) {
             log.error("Error al asignar saldo: {}", exception.getClass().getSimpleName());

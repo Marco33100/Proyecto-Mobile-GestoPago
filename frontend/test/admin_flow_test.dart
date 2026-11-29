@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -409,6 +410,52 @@ void main() {
     expect(sent[0]['numeroCuenta'], 'CTA-TEST');
     expect(sent[0]['monto'], '150.5');
     expect(sent[1]['solicitudId'], sent[0]['solicitudId']);
+  });
+
+  testWidgets('no se puede salir mientras se envía el saldo', (tester) async {
+    final response = Completer<http.Response>();
+    final client = MockClient((_) => response.future);
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    // Con una ruta debajo, como al abrir la ficha desde el listado.
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              tester.widget<ClientDetailPage>(find.byType(ClientDetailPage)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Asignar saldo'));
+    await tester.enterText(find.byKey(const ValueKey('assign-amount')), '10');
+    await tapVisible(tester, find.text('Continuar'));
+    await tester.tap(find.text('Confirmar'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await navigator.maybePop();
+    await tester.pump(const Duration(seconds: 1));
+    expect(navigator.canPop(), isTrue);
+    response.complete(ok({'activa': true}));
+    await tester.pumpAndSettle();
+    expect(navigator.canPop(), isFalse);
+    expect(find.textContaining('Saldo asignado'), findsOneWidget);
+  });
+
+  testWidgets('el diálogo de saldo cabe con teclado en teléfono chico', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockClient((_) async => ok({}));
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    await tapVisible(tester, find.text('Asignar saldo'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('cuenta inactiva de cliente activo se puede reactivar', (

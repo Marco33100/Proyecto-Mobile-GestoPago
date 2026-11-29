@@ -366,11 +366,7 @@ class ClienteUsuarioTransactionTest {
         org.junit.jupiter.api.Assumptions.assumeTrue(postgresSchema != null);
         var cliente = registro(usuarios).registrar(request());
         var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
-        // Igual que Spring Data en la aplicacion: traduce los errores de Hibernate.
-        var traductor = new ProxyFactory(cuentas);
-        traductor.addAdvice(new org.springframework.dao.support.PersistenceExceptionTranslationInterceptor(
-                new org.springframework.orm.hibernate5.HibernateExceptionTranslator()));
-        var servicio = proxy(new CuentaServiceImpl((CuentaRepository) traductor.getProxy(), asignaciones,
+        var servicio = proxy(new CuentaServiceImpl(conErroresTraducidos(cuentas), asignaciones,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
         servicio.actualizarEstado(numero, new ActualizarEstadoCuentaRequest(false));
 
@@ -442,6 +438,42 @@ class ClienteUsuarioTransactionTest {
                 UUID.randomUUID(), numero, BigDecimal.TEN);
         assertThatThrownBy(() -> servicio.asignarSaldo(solicitud)).isInstanceOf(CuentaPersistenceException.class);
         assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void saldoExcedidoOSolicitudDuplicadaEnLaBaseDevuelvenConflictoSinCambiarElSaldo() {
+        var cliente = registro(usuarios).registrar(request());
+        var numero = cuentas.findAllByClienteId(cliente.id()).get(0).getNumeroCuenta();
+        UUID ejecutivo = usuarios.findByEmail("marco@example.com").orElseThrow().getId();
+        autenticarEjecutivo(ejecutivo);
+        AsignacionSaldoRepository sinPrevias = mock(AsignacionSaldoRepository.class,
+                delegatesTo(conErroresTraducidos(asignaciones)));
+        // Como si otra cuenta usara la misma solicitud despues de la consulta previa.
+        doReturn(java.util.Optional.empty()).when(sinPrevias).findById(any());
+        var servicio = proxy(new CuentaServiceImpl(conErroresTraducidos(cuentas), sinPrevias,
+                org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class)), CuentaService.class);
+        UUID usada = UUID.randomUUID();
+        servicio.asignarSaldo(new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(usada, numero, BigDecimal.TEN));
+
+        var repetida = new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(usada, numero, BigDecimal.ONE);
+        var excedida = new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(
+                UUID.randomUUID(), numero, new BigDecimal("99999999999999999.99"));
+        for (var solicitud : java.util.List.of(repetida, excedida)) {
+            assertThatThrownBy(() -> servicio.asignarSaldo(solicitud))
+                    .isInstanceOf(com.proyecto.servicios.exception.cliente.CuentaConflictException.class);
+        }
+        assertThat(cuentas.findByNumeroCuenta(numero).getSaldo()).isEqualByComparingTo("10");
+        assertThat(asignaciones.findAll()).singleElement()
+                .satisfies(registro -> assertThat(registro.getMonto()).isEqualByComparingTo("10"));
+    }
+
+    /** Igual que Spring Data en la aplicacion: traduce los errores de Hibernate. */
+    @SuppressWarnings("unchecked")
+    private <T> T conErroresTraducidos(T repositorio) {
+        var traductor = new ProxyFactory(repositorio);
+        traductor.addAdvice(new org.springframework.dao.support.PersistenceExceptionTranslationInterceptor(
+                new org.springframework.orm.hibernate5.HibernateExceptionTranslator()));
+        return (T) traductor.getProxy();
     }
 
     private void autenticarEjecutivo(UUID id) {

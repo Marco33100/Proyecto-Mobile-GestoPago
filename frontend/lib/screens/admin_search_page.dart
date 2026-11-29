@@ -468,6 +468,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Asignar saldo'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -590,133 +591,137 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
     final client = widget.client;
     final accounts = (client['cuentas'] as List? ?? [])
         .whereType<Map<String, dynamic>>();
-    return ManagementLayout(
-      title: 'Detalle del cliente',
-      busy: _busy,
-      error: _error,
-      maxWidth: ContentWidth.wide,
-      children: [
-        Text(
-          clientName(client),
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 12),
-        ResponsiveGrid(
-          minItemWidth: 340,
-          maxColumns: 2,
-          children: [
-            ManagementCard(
-              children: [
-                for (final field in [
-                  ('correo', 'Correo'),
-                  ('telefonoMovil', 'Teléfono móvil'),
-                  ('telefonoAlternativo', 'Teléfono alternativo'),
-                  ('curp', 'CURP'),
-                  ('rfc', 'RFC'),
-                  ('fechaNacimiento', 'Fecha de nacimiento'),
-                  ('sexo', 'Sexo'),
-                  ('estadoCivil', 'Estado civil'),
-                  ('nacionalidad', 'Nacionalidad'),
-                  ('ocupacion', 'Ocupación'),
-                  ('empresa', 'Empresa'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: SelectableText(
-                      '${field.$2}: ${client[field.$1] ?? 'Sin dato'}',
-                    ),
-                  ),
-                Text(
-                  'Ingreso mensual: ${MoneyFormat.mxn(client['ingresoMensual'])}',
-                ),
-              ],
-            ),
-            if (client['domicilio'] case final Map address)
+    // Salir a medio envío perdería la solicitud y repetirla duplicaría el saldo.
+    return PopScope(
+      canPop: !_busy,
+      child: ManagementLayout(
+        title: 'Detalle del cliente',
+        busy: _busy,
+        error: _error,
+        maxWidth: ContentWidth.wide,
+        children: [
+          Text(
+            clientName(client),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 12),
+          ResponsiveGrid(
+            minItemWidth: 340,
+            maxColumns: 2,
+            children: [
               ManagementCard(
                 children: [
-                  Text(
-                    'Domicilio',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(
-                    [
-                          'calle',
-                          'numeroExterior',
-                          'numeroInterior',
-                          'colonia',
-                          'municipio',
-                          'estado',
-                          'codigoPostal',
-                          'pais',
-                        ]
-                        .map((key) => address[key]?.toString() ?? '')
-                        .where((v) => v.isNotEmpty)
-                        .join(', '),
-                  ),
-                ],
-              ),
-            for (final account in accounts)
-              ManagementCard(
-                children: [
-                  SelectableText('${account['numeroCuenta']}'),
-                  Text(
-                    'Disponible: ${MoneyFormat.mxn(account['saldoDisponible'])}',
-                  ),
-                  Text(
-                    'Retenido: ${MoneyFormat.mxn(account['saldoRetenido'])}',
-                  ),
-                  Text(
-                    account['activa'] == true
-                        ? 'Cuenta activa'
-                        : 'Cuenta inactiva',
-                  ),
-                  if (account['activa'] == true)
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _assignBalance(
-                              account['numeroCuenta'] as String,
-                            ),
-                      child: const Text('Asignar saldo'),
-                    ),
-                  // El servidor no reactiva cuentas de un cliente inactivo.
-                  if (account['activa'] == true || client['activo'] == true)
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _setActive(
-                              account['activa'] != true,
-                              account: account['numeroCuenta'] as String,
-                            ),
-                      child: Text(
-                        account['activa'] == true
-                            ? 'Desactivar cuenta'
-                            : 'Reactivar cuenta',
+                  for (final field in [
+                    ('correo', 'Correo'),
+                    ('telefonoMovil', 'Teléfono móvil'),
+                    ('telefonoAlternativo', 'Teléfono alternativo'),
+                    ('curp', 'CURP'),
+                    ('rfc', 'RFC'),
+                    ('fechaNacimiento', 'Fecha de nacimiento'),
+                    ('sexo', 'Sexo'),
+                    ('estadoCivil', 'Estado civil'),
+                    ('nacionalidad', 'Nacionalidad'),
+                    ('ocupacion', 'Ocupación'),
+                    ('empresa', 'Empresa'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SelectableText(
+                        '${field.$2}: ${client[field.$1] ?? 'Sin dato'}',
                       ),
                     ),
+                  Text(
+                    'Ingreso mensual: ${MoneyFormat.mxn(client['ingresoMensual'])}',
+                  ),
                 ],
               ),
-          ],
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: FilledButton.icon(
-              onPressed: _busy ? null : _edit,
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Editar información'),
+              if (client['domicilio'] case final Map address)
+                ManagementCard(
+                  children: [
+                    Text(
+                      'Domicilio',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      [
+                            'calle',
+                            'numeroExterior',
+                            'numeroInterior',
+                            'colonia',
+                            'municipio',
+                            'estado',
+                            'codigoPostal',
+                            'pais',
+                          ]
+                          .map((key) => address[key]?.toString() ?? '')
+                          .where((v) => v.isNotEmpty)
+                          .join(', '),
+                    ),
+                  ],
+                ),
+              for (final account in accounts)
+                ManagementCard(
+                  children: [
+                    SelectableText('${account['numeroCuenta']}'),
+                    Text(
+                      'Disponible: ${MoneyFormat.mxn(account['saldoDisponible'])}',
+                    ),
+                    Text(
+                      'Retenido: ${MoneyFormat.mxn(account['saldoRetenido'])}',
+                    ),
+                    Text(
+                      account['activa'] == true
+                          ? 'Cuenta activa'
+                          : 'Cuenta inactiva',
+                    ),
+                    if (account['activa'] == true)
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _assignBalance(
+                                account['numeroCuenta'] as String,
+                              ),
+                        child: const Text('Asignar saldo'),
+                      ),
+                    // El servidor no reactiva cuentas de un cliente inactivo.
+                    if (account['activa'] == true || client['activo'] == true)
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _setActive(
+                                account['activa'] != true,
+                                account: account['numeroCuenta'] as String,
+                              ),
+                        child: Text(
+                          account['activa'] == true
+                              ? 'Desactivar cuenta'
+                              : 'Reactivar cuenta',
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _edit,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Editar información'),
+              ),
             ),
           ),
-        ),
-        if (client['activo'] case final bool active)
-          TextButton(
-            onPressed: _busy ? null : () => _setActive(!active),
-            child: Text(
-              active ? 'Desactivar cliente y cuentas' : 'Reactivar cliente',
+          if (client['activo'] case final bool active)
+            TextButton(
+              onPressed: _busy ? null : () => _setActive(!active),
+              child: Text(
+                active ? 'Desactivar cliente y cuentas' : 'Reactivar cliente',
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
