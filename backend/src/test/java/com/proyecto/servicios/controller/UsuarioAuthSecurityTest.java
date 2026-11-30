@@ -350,7 +350,7 @@ class UsuarioAuthSecurityTest {
                 .andExpect(jsonPath("mensaje").value("El correo o la contrasena son incorrectos"));
         mvc.perform(login).andExpect(status().isForbidden()).andExpect(jsonPath("codigo").value(2))
                 .andExpect(jsonPath("mensaje").value(
-                        "Tu cuenta está inhabilitada. Comunícate con un ejecutivo para reactivarla."));
+                        "Tu cuenta está inhabilitada. Comunícate con soporte para reactivarla."));
     }
 
     @Test

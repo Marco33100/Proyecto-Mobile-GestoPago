@@ -562,11 +562,14 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _error = e is PaymentFailure
-              ? e.message
-              : 'No fue posible completar la operación.',
-        );
+        final message = e is PaymentFailure
+            ? e.message
+            : 'No fue posible completar la operación.';
+        setState(() => _error = message);
+        // El aviso de arriba queda fuera de la vista si la acción está al final.
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -92,7 +92,7 @@ public class GlobalApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> usuarioInactivo(HttpServletRequest request) {
         // En el login solo se llega aqui con la contrasena correcta: no revela cuentas a terceros.
         return response(HttpStatus.FORBIDDEN,
-                "Tu cuenta está inhabilitada. Comunícate con un ejecutivo para reactivarla.", new HttpHeaders());
+                "Tu cuenta está inhabilitada. Comunícate con soporte para reactivarla.", new HttpHeaders());
     }
 
     @ExceptionHandler(ContrasenaInvalidaException.class)

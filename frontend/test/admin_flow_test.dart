@@ -375,6 +375,29 @@ void main() {
     expect(jsonDecode(sent!.body), {'id': 7});
   });
 
+  testWidgets('un error al desactivar se ve donde está el botón', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'codigo': 2, 'mensaje': 'Conflicto de prueba'}),
+        409,
+      ),
+    );
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    await tapVisible(tester, find.text('Desactivar cliente y cuentas'));
+    await tapVisible(tester, find.text('Confirmar'));
+    final notice = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.text('Conflicto de prueba'),
+    );
+    expect(tester.getCenter(notice).dy, inInclusiveRange(0, 844));
+  });
+
   testWidgets('asignar saldo confirma el monto y reintenta sin duplicar', (
     tester,
   ) async {

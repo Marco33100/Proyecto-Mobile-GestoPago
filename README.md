@@ -568,12 +568,12 @@ flutter analyze
 flutter test
 ```
 
-- **Backend:** unas 650 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
+- **Backend:** unas 656 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
   pagos, retenciones, concurrencia, conciliación, catálogo, asignación de saldo, comprobantes y errores.
 - **PostgreSQL real:** definiendo `ONBOARDING_TEST_JDBC_URL`, `ONBOARDING_TEST_DB_USER` y
   `ONBOARDING_TEST_DB_PASSWORD`, se ejecutan además las pruebas de pagos y migraciones en un schema
   temporal que se borra al terminar. Usar una base exclusiva de pruebas.
-- **Flutter:** unas 148 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
+- **Flutter:** unas 151 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
   historial, gestión y adaptación a pantallas.
 - Las pruebas usan respuestas simuladas del proveedor; la integración real se comprueba con el recorrido
   completo de la app.
