@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 
 import 'config/http_client_factory.dart';
@@ -49,6 +50,10 @@ class _GestopagoAppState extends State<GestopagoApp> {
       title: 'Gestopago',
       debugShowCheckedModeBanner: false,
       theme: gestopagoTheme(),
+      // Textos propios de Flutter (calendario, tooltips) en español.
+      locale: const Locale('es', 'MX'),
+      supportedLocales: const [Locale('es', 'MX')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: SessionGate(authApi: _authApi),
     );
   }

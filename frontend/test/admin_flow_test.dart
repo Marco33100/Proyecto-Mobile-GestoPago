@@ -13,6 +13,7 @@ import 'package:gestopago_app/services/admin_api_service.dart';
 import 'package:gestopago_app/services/auth_api_service.dart';
 import 'package:gestopago_app/services/payment_api_service.dart';
 import 'package:gestopago_app/theme.dart';
+import 'package:gestopago_app/widgets/responsive.dart';
 
 LoginSession session({String role = 'EJECUTIVO'}) => LoginSession(
   accessToken: 'test-token',
@@ -374,6 +375,28 @@ void main() {
     expect(jsonDecode(sent!.body), {'id': 7});
   });
 
+  testWidgets('un error se trae a la vista aunque el botón esté al final', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'codigo': 2, 'mensaje': 'Conflicto de prueba'}),
+        409,
+      ),
+    );
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    await tapVisible(tester, find.text('Desactivar cliente y cuentas'));
+    await tapVisible(tester, find.text('Confirmar'));
+    expect(
+      tester.getCenter(find.text('Conflicto de prueba')).dy,
+      inInclusiveRange(0, 844),
+    );
+  });
+
   testWidgets('asignar saldo confirma el monto y reintenta sin duplicar', (
     tester,
   ) async {
@@ -528,6 +551,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No hay pagos en revisión.'), findsOneWidget);
+    // Con una sola página no se muestra el paginado.
+    expect(find.byType(PaginationBar), findsNothing);
     expect(find.text('Registrar propuesta'), findsNothing);
   });
 

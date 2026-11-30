@@ -8,6 +8,9 @@ class AdminPageResult {
   final bool last;
   final int total;
 
+  /// Con una sola página no hace falta paginar.
+  bool get paged => page > 0 || !last;
+
   factory AdminPageResult.fromJson(Map<String, dynamic> json, int page) {
     final content = json['contenido'];
     return AdminPageResult(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/login_challenge.dart';
 import '../models/login_session.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/second_factor_step.dart';
 import 'register_page.dart';
 import '../services/auth_api_service.dart';
@@ -150,27 +151,14 @@ class _LoginPageState extends State<LoginPage> {
     final since = _sinceText(session.startedAt);
     return await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            icon: const Icon(Icons.devices_outlined),
-            title: const Text('Ya tienes una sesión abierta'),
-            content: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(
+          builder: (_) => AppDialog(
+            icon: Icons.devices_outlined,
+            title: 'Ya tienes una sesión abierta',
+            message:
                 'Tu cuenta está abierta en $where$since. Solo puedes tener '
                 'una sesión a la vez: si continúas, esa sesión se cerrará.',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Cerrar la otra sesión y entrar'),
-              ),
-            ],
+            cancelLabel: 'Cancelar',
+            confirmLabel: 'Cerrar la otra sesión y entrar',
           ),
         ) ??
         false;

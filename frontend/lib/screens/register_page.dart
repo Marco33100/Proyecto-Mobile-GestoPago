@@ -7,6 +7,7 @@ import '../services/admin_api_service.dart';
 import '../services/payment_api_service.dart';
 import '../theme.dart';
 import '../utils/date_only.dart';
+import '../utils/display_format.dart';
 import '../validation/cliente_validators.dart';
 import '../validation/input_filters.dart';
 import '../widgets/paper_background.dart';
@@ -255,7 +256,7 @@ class _RegisterPageState extends State<RegisterPage> {
         lastDate: lastDate,
         initialDatePickerMode: DatePickerMode.year,
         initialEntryMode: DatePickerEntryMode.calendarOnly,
-        helpText: 'Selecciona la fecha de nacimiento',
+        helpText: 'Elige la fecha',
         cancelText: 'Cancelar',
         confirmText: 'Seleccionar',
       );
@@ -360,7 +361,7 @@ class _RegisterPageState extends State<RegisterPage> {
           .map(
             (option) => DropdownMenuItem(
               value: option,
-              child: Text(option.replaceAll('_', ' ')),
+              child: Text(optionLabel(option)),
             ),
           )
           .toList(),

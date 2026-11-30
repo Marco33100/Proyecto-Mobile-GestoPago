@@ -240,7 +240,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | PATCH | `/api/cuentas` | Ejecutivo | Desactivar o reactivar una cuenta (`activa`); **409** si se reactiva la de un cliente inactivo |
 | POST | `/api/cuentas/saldo/asignar` | Ejecutivo | Suma saldo a una cuenta activa (`solicitudId`, `numeroCuenta`, `monto`); registra quién, cuánto y cuándo. Repetir la misma `solicitudId` no suma dos veces; **409** si la cuenta está inactiva |
 | POST | `/api/usuarios/busqueda` | Ejecutivo | Búsqueda de usuarios |
-| POST | `/api/pagos/conciliacion/*` | Ejecutivo habilitado | Conciliación con doble aprobación |
+| POST | `/api/pagos/conciliacion/*` | Ejecutivo | Conciliación con doble aprobación |
 
 ### 6.2 Inicio de sesión — paso 1
 
@@ -271,7 +271,8 @@ trae `{secreto, uri}` (`otpauth://…`) para escanearlo como QR. **No crea sesi�
 
 | HTTP | Caso |
 | --- | --- |
-| 401 | Correo o contraseña incorrectos (mismo mensaje si el usuario no existe o está inactivo) |
+| 401 | Correo o contraseña incorrectos (mismo mensaje si el usuario no existe) |
+| 403 | Cuenta inhabilitada; solo se informa si la contraseña es correcta |
 | 429 | Demasiados intentos (`Retry-After`) |
 | 400 | Datos con formato inválido |
 
@@ -567,12 +568,12 @@ flutter analyze
 flutter test
 ```
 
-- **Backend:** unas 650 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
+- **Backend:** unas 656 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
   pagos, retenciones, concurrencia, conciliación, catálogo, asignación de saldo, comprobantes y errores.
 - **PostgreSQL real:** definiendo `ONBOARDING_TEST_JDBC_URL`, `ONBOARDING_TEST_DB_USER` y
   `ONBOARDING_TEST_DB_PASSWORD`, se ejecutan además las pruebas de pagos y migraciones en un schema
   temporal que se borra al terminar. Usar una base exclusiva de pruebas.
-- **Flutter:** unas 148 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
+- **Flutter:** unas 151 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
   historial, gestión y adaptación a pantallas.
 - Las pruebas usan respuestas simuladas del proveedor; la integración real se comprueba con el recorrido
   completo de la app.

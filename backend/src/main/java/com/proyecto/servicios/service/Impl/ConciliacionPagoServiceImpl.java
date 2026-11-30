@@ -48,9 +48,8 @@ public class ConciliacionPagoServiceImpl implements ConciliacionPagoService {
         if (auth==null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof AuthenticatedUser actor)
                 || auth.getAuthorities().stream().noneMatch(a -> "ROLE_EJECUTIVO".equals(a.getAuthority()))) throw error(HttpStatus.FORBIDDEN);
         var config=properties.getConciliacion();
-        if (config==null || !config.isEnabled() || config.getOperadores()==null || !config.getOperadores().contains(actor.userId()))
-            throw error(HttpStatus.FORBIDDEN);
-        if (config.getOperadores().size()<2 || config.getPropuestaTtl()==null
+        if (config==null || !config.isEnabled()) throw error(HttpStatus.FORBIDDEN);
+        if (config.getPropuestaTtl()==null
                 || config.getPropuestaTtl().compareTo(Duration.ofMinutes(5))<0
                 || config.getPropuestaTtl().compareTo(Duration.ofHours(24))>0) throw error(HttpStatus.SERVICE_UNAVAILABLE);
         return actor.userId();
@@ -129,8 +128,7 @@ public class ConciliacionPagoServiceImpl implements ConciliacionPagoService {
     private void aplicarPropuestaVigente(ConciliacionPagoEntity propuesta, PagoEntity pago, UUID actor) {
         if (!Instant.now().isBefore(propuesta.getVenceEn())) throw error(HttpStatus.CONFLICT);
         var origen=usuarios.findById(propuesta.getPropuestoPor()).orElseThrow(() -> error(HttpStatus.FORBIDDEN));
-        if (!origen.isEnabled() || origen.getRol()!=RolUsuario.EJECUTIVO
-                || !properties.getConciliacion().getOperadores().contains(origen.getId())) throw error(HttpStatus.FORBIDDEN);
+        if (!origen.isEnabled() || origen.getRol()!=RolUsuario.EJECUTIVO) throw error(HttpStatus.FORBIDDEN);
         var detalle=detalle(propuesta);
         validarPago(pago,detalle,actor);
         aplicar(pago,detalle);

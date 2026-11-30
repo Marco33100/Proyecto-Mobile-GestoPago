@@ -779,7 +779,6 @@ class PagoFlowPersistenceTest {
         var b=UserEntity.crearEjecutivo("operador2@example.com","hash",Instant.now());
         tx.executeWithoutResult(status -> { usuarios.saveAndFlush(a); usuarios.saveAndFlush(b); });
         properties.getConciliacion().setEnabled(true);
-        properties.getConciliacion().setOperadores(Set.of(a.getId(),b.getId()));
         return new UUID[]{a.getId(),b.getId()};
     }
     private void ejecutivo(UUID id) {
@@ -851,13 +850,21 @@ class PagoFlowPersistenceTest {
             assertThat(aceptadas).isEqualTo(1); saldo("100","20");
         } finally {pool.shutdownNow();}
     }
-    @Test void clienteNoPuedeConciliarAunqueSuUuidEsteEnLaListaDeOperadores() {
-        var ops=operadores(); properties.getConciliacion().setOperadores(Set.of(actor,ops[0])); autenticar();
+    @Test void cualquierEjecutivoActivoConciliaYUnoInactivoNo() {
+        var ops=operadores(); ejecutivo(ops[0]);
+        var pagina=new com.proyecto.servicios.model.cliente.PaginacionRequest();
+        assertThat(conciliacion().pendientes(pagina).contenido()).isEmpty();
+        tx.executeWithoutResult(status -> {var u=usuarios.findById(ops[0]).orElseThrow(); u.desactivar(); usuarios.saveAndFlush(u);});
+        var servicio=conciliacion();
+        assertThatThrownBy(() -> servicio.pendientes(pagina)).isInstanceOf(PagoException.class);
+    }
+    @Test void clienteNoPuedeConciliar() {
+        operadores(); autenticar();
         var servicioConciliacion6 = conciliacion(); var paginaConciliacion6 = new com.proyecto.servicios.model.cliente.PaginacionRequest();
         assertThatThrownBy(() -> servicioConciliacion6.pendientes(paginaConciliacion6))
                 .isInstanceOf(PagoException.class); saldo("100","0");
     }
-    @Test void ejecutivoNoHabilitadoYTareaDesactivadaNoAccedenAConciliacion() {
+    @Test void ejecutivoInexistenteYTareaDesactivadaNoAccedenAConciliacion() {
         var ops=operadores(); ejecutivo(ops[0]); properties.getConciliacion().setEnabled(false);
         var servicioConciliacion7 = conciliacion(); var paginaConciliacion7 = new com.proyecto.servicios.model.cliente.PaginacionRequest();
         assertThatThrownBy(() -> servicioConciliacion7.pendientes(paginaConciliacion7)).isInstanceOf(PagoException.class);
