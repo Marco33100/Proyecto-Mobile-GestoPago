@@ -559,7 +559,8 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
     });
     try {
       await action();
-      if (mounted) Navigator.pop(context, true);
+      // Si la sesión se cerró mientras tanto, ya no hay qué cerrar: se quitaría el login.
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(
@@ -585,7 +586,9 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
         ),
       ),
     );
-    if (result != null && mounted) Navigator.pop(context, true);
+    if (result != null && mounted && Navigator.canPop(context)) {
+      Navigator.pop(context, true);
+    }
   }
 
   @override

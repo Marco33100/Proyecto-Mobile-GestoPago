@@ -279,14 +279,15 @@ class _ProposalCreatePageState extends State<ProposalCreatePage> {
         'evidenciaProveedor': _fields['evidenciaProveedor']!.text.trim(),
         'motivo': _fields['motivo']!.text.trim(),
       });
-      if (!mounted) return;
+      // Si la sesión se cerró mientras tanto, no se abre nada sobre el login.
+      if (!mounted || ModalRoute.of(context)?.isActive != true) return;
       await Navigator.push<void>(
         context,
         MaterialPageRoute(
           builder: (_) => ProposalReviewPage(api: widget.api, proposalId: _id),
         ),
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
         setState(() {

@@ -477,7 +477,7 @@ sequenceDiagram
     end
     B->>DB: consume el código y reemplaza la sesión
     B-->>A: JWT (Bearer en móvil / cookie HttpOnly en web)
-    Note over A: El otro dispositivo revisa /auth/sesion cada 30 s,<br/>recibe 401 con el motivo y vuelve al login.
+    Note over A: El otro dispositivo revisa /auth/sesion cada 3 s,<br/>recibe 401 con el motivo y vuelve al login.
 ```
 
 - Una sola fila de sesión por usuario en `user_sessions`, con su plataforma (`WEB` / `MOVIL`).

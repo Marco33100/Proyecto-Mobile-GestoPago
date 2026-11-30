@@ -208,14 +208,16 @@ class _RegisterPageState extends State<RegisterPage> {
           payload: payload,
         );
       }
-      if (mounted) Navigator.of(context).pop(message);
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context, message);
+      }
     } on PaymentFailure catch (error) {
       if (mounted) _showError(error.message);
     } on ApiException catch (error) {
       if (!mounted) return;
       _showError(error.message);
       if (error.statusCode == 401) {
-        Navigator.of(context).pop();
+        if (Navigator.canPop(context)) Navigator.pop(context);
         await widget.onSessionInvalid?.call();
       }
     } catch (_) {

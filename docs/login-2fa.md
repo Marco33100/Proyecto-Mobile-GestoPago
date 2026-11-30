@@ -24,7 +24,7 @@ Cada usuario tiene una sola sesión vigente (`user_sessions`, una fila por usuar
    `{codigo: 2, mensaje: "Ya tienes una sesion abierta en la app movil…", datos: {plataforma, iniciadaEn}}`.
    El aviso solo aparece con un código válido; con un código incorrecto la respuesta es el 401 normal y cuenta como intento.
 2. La app pregunta "¿Cerrar la otra sesión y entrar?". Si el usuario acepta, reenvía el **mismo código** con `cerrarSesionAnterior: true` (booleano JSON estricto); el servidor reemplaza la sesión y emite la nueva.
-3. La sesión anterior deja de valer de inmediato. Su siguiente petición recibe **401** con `datos.plataforma` de la sesión nueva, y la app muestra "Tu sesión se cerró porque iniciaste sesión en la plataforma web". La app revisa `GET /api/auth/sesion` cada 30 s y al volver a primer plano, así que el aviso llega sin que el usuario toque nada.
+3. La sesión anterior deja de valer de inmediato. Su siguiente petición recibe **401** con `datos.plataforma` de la sesión nueva, y la app muestra "Tu sesión se cerró porque iniciaste sesión en la plataforma web". La app revisa `GET /api/auth/sesion` cada 3 s y al volver a primer plano, así que el aviso llega sin que el usuario toque nada.
 
 Cerrar sesión (`/logout`) o dejar que expire libera la cuenta: el siguiente login ya no muestra el aviso.
 

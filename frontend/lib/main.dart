@@ -64,7 +64,9 @@ class SessionGate extends StatefulWidget {
     super.key,
     required this.authApi,
     this.sessionStore,
-    this.sessionCheckInterval = const Duration(seconds: 30),
+    // shortcut: pregunta cada 3 s por pantalla abierta; pasar a avisos del
+    // servidor (SSE) si hay muchos usuarios a la vez.
+    this.sessionCheckInterval = const Duration(seconds: 3),
   });
 
   final AuthApiService authApi;
@@ -112,6 +114,10 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     _sessionTimer = session == null
         ? null
         : Timer.periodic(widget.sessionCheckInterval, (_) => _checkSession());
+    // Las pantallas y modales abiertos encima taparían el login.
+    if (session == null) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   /// Si otro dispositivo tomó la sesión (o expiró), vuelve al login y avisa.
@@ -120,16 +126,17 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     if (session == null || _checking || _loggingOut) return;
     _checking = true;
     try {
-      final notice = await widget.authApi.endedSessionMessage(session);
-      if (notice == null || !mounted || _session != session) return;
+      final ended = await widget.authApi.endedSession(session);
+      if (ended == null || !mounted || _session != session) return;
       try {
-        await _store.clear();
+        // Con otra cuenta, lo guardado ya es de la sesión nueva: no se borra.
+        if (!ended.otherAccount) await _store.clear();
       } catch (_) {
         // La sesión ya no sirve en el servidor; se sale de todos modos.
       }
       if (!mounted) return;
       _setSession(null);
-      _showNotice(notice);
+      _showNotice(ended.message);
     } finally {
       _checking = false;
     }
