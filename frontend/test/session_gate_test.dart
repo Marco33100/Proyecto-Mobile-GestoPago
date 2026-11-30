@@ -8,6 +8,7 @@ import 'package:gestopago_app/models/login_session.dart';
 import 'package:gestopago_app/screens/admin_search_page.dart';
 import 'package:gestopago_app/screens/home_page.dart';
 import 'package:gestopago_app/screens/login_page.dart';
+import 'package:gestopago_app/screens/reconciliation_page.dart';
 import 'package:gestopago_app/services/admin_api_service.dart';
 import 'package:gestopago_app/services/auth_api_service.dart';
 import 'package:gestopago_app/services/payment_api_service.dart';
@@ -294,6 +295,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'una propuesta que llega al cerrarse la sesion no tapa el login',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final user = testSession(rol: 'EJECUTIVO');
+      final store = FakeSessionStore()..session = user;
+      var replaced = false;
+      final client = MockClient(
+        (_) async => replaced
+            ? http.Response('{"codigo":2,"datos":{"plataforma":"WEB"}}', 401)
+            : http.Response('{"codigo":1,"datos":{}}', 200),
+      );
+      addTearDown(client.close);
+      final answer = Completer<http.Response>();
+      final actions = MockClient((_) => answer.future);
+      addTearDown(actions.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SessionGate(
+            authApi: AuthApiService(client),
+            sessionStore: store,
+            sessionCheckInterval: const Duration(seconds: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      unawaited(
+        Navigator.of(tester.element(find.byType(HomePage))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ProposalCreatePage(
+              api: AdminApiService(PaymentApiService(actions, user), user),
+              payment: const {
+                'pagoId': 'p',
+                'versionPago': 4,
+                'upc': 'ABC1234567',
+                'monto': 10,
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final field in {
+        'idTransaccion': '123',
+        'autorizacion': '456',
+        'folioProveedor': 'folio',
+        'evidenciaProveedor': 'Evidencia oficial verificada con el proveedor',
+        'motivo': 'Confirmación oficial del pago',
+      }.entries) {
+        await tester.enterText(
+          find.byKey(ValueKey('proposal-${field.key}')),
+          field.value,
+        );
+      }
+      for (final target in [
+        find.byType(CheckboxListTile),
+        find.text('Registrar propuesta').last,
+        find.text('Confirmar'),
+      ]) {
+        await tester.ensureVisible(target);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(target);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      replaced = true;
+      while (store.session != null) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      answer.complete(
+        http.Response('{"codigo":1,"datos":{"propuestaId":"x"}}', 200),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.byType(ProposalReviewPage), findsNothing);
     },
   );
 
