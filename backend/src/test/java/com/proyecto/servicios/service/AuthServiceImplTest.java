@@ -141,6 +141,16 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void contrasenaIncorrectaNoRevelaQueLaCuentaEstaInhabilitada() {
+        UserEntity user = user("marti@example.com", passwordEncoder.encode("Password1"));
+        user.desactivar();
+        when(userRepository.findByEmailForUpdate("marti@example.com")).thenReturn(user);
+        var solicitud = new LoginRequest("marti@example.com", "Incorrecta1");
+        assertThatThrownBy(() -> service.verificarCredenciales(solicitud))
+                .isExactlyInstanceOf(com.proyecto.servicios.exception.auth.InvalidCredentialsException.class);
+    }
+
+    @Test
     void deniegaLoginDeUsuarioInexistente() {
         var solicitud = new LoginRequest("nadie@example.com", "Password1");
         assertThatThrownBy(() -> service.verificarCredenciales(solicitud))

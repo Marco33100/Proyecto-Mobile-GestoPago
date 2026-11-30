@@ -342,14 +342,15 @@ class UsuarioAuthSecurityTest {
     }
 
     @Test
-    void loginNoRevelaUsuarioInexistenteOInactivo() throws Exception {
+    void loginNoRevelaUsuarioInexistentePeroExplicaLaCuentaInhabilitada() throws Exception {
         when(loginService.iniciar(any())).thenThrow(new UsuarioNoEncontradoException(), new UsuarioInactivoException());
-        for (int intento = 0; intento < 2; intento++) {
-            mvc.perform(post("/api/auth/login").contentType("application/json")
-                    .content("{\"email\":\"uno@example.com\",\"password\":\"Actual123!\"}"))
-                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("codigo").value(2))
-                    .andExpect(jsonPath("mensaje").value("El correo o la contrasena son incorrectos"));
-        }
+        var login = post("/api/auth/login").contentType("application/json")
+                .content("{\"email\":\"uno@example.com\",\"password\":\"Actual123!\"}");
+        mvc.perform(login).andExpect(status().isUnauthorized()).andExpect(jsonPath("codigo").value(2))
+                .andExpect(jsonPath("mensaje").value("El correo o la contrasena son incorrectos"));
+        mvc.perform(login).andExpect(status().isForbidden()).andExpect(jsonPath("codigo").value(2))
+                .andExpect(jsonPath("mensaje").value(
+                        "Tu cuenta está inhabilitada. Comunícate con un ejecutivo para reactivarla."));
     }
 
     @Test

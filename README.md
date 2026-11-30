@@ -271,7 +271,8 @@ trae `{secreto, uri}` (`otpauth://…`) para escanearlo como QR. **No crea sesi�
 
 | HTTP | Caso |
 | --- | --- |
-| 401 | Correo o contraseña incorrectos (mismo mensaje si el usuario no existe o está inactivo) |
+| 401 | Correo o contraseña incorrectos (mismo mensaje si el usuario no existe) |
+| 403 | Cuenta inhabilitada; solo se informa si la contraseña es correcta |
 | 429 | Demasiados intentos (`Retry-After`) |
 | 400 | Datos con formato inválido |
 

@@ -90,8 +90,9 @@ public class GlobalApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(UsuarioInactivoException.class)
     ResponseEntity<Object> usuarioInactivo(HttpServletRequest request) {
-        return esLogin(request) ? credencialesInvalidas(request)
-                : response(HttpStatus.FORBIDDEN, "El usuario se encuentra inactivo", new HttpHeaders());
+        // En el login solo se llega aqui con la contrasena correcta: no revela cuentas a terceros.
+        return response(HttpStatus.FORBIDDEN,
+                "Tu cuenta está inhabilitada. Comunícate con un ejecutivo para reactivarla.", new HttpHeaders());
     }
 
     @ExceptionHandler(ContrasenaInvalidaException.class)
