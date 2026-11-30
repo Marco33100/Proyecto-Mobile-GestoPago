@@ -126,16 +126,17 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     if (session == null || _checking || _loggingOut) return;
     _checking = true;
     try {
-      final notice = await widget.authApi.endedSessionMessage(session);
-      if (notice == null || !mounted || _session != session) return;
+      final ended = await widget.authApi.endedSession(session);
+      if (ended == null || !mounted || _session != session) return;
       try {
-        await _store.clear();
+        // Con otra cuenta, lo guardado ya es de la sesión nueva: no se borra.
+        if (!ended.otherAccount) await _store.clear();
       } catch (_) {
         // La sesión ya no sirve en el servidor; se sale de todos modos.
       }
       if (!mounted) return;
       _setSession(null);
-      _showNotice(notice);
+      _showNotice(ended.message);
     } finally {
       _checking = false;
     }

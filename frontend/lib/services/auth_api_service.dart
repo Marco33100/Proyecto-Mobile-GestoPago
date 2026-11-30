@@ -178,7 +178,11 @@ class AuthApiService {
   /// Revisa que la sesión siga vigente. Devuelve el aviso para el usuario si
   /// terminó (otro dispositivo la reemplazó o expiró) y `null` si sigue activa
   /// o no se pudo comprobar (sin red no se cierra nada).
-  Future<String?> endedSessionMessage(LoginSession session) async {
+  /// En web, otra ventana del mismo navegador puede haber entrado con otra
+  /// cuenta: la cookie se comparte y esta pantalla mostraría a quien ya no es.
+  Future<({String message, bool otherAccount})?> endedSession(
+    LoginSession session,
+  ) async {
     try {
       final response = await _client
           .get(
@@ -186,18 +190,30 @@ class AuthApiService {
             headers: AuthHeaders.of(session),
           )
           .timeout(requestTimeout);
-      if (response.statusCode != 401) return null;
+      if (response.statusCode != 200 && response.statusCode != 401) return null;
       Object? data;
       try {
         data = _decodeBody(response.body)['datos'];
       } on FormatException {
         data = null;
       }
+      if (response.statusCode == 200) {
+        final id = data is Map ? data['id'] : null;
+        return id is String && id != session.userId
+            ? (
+                message: 'Se inició sesión con otra cuenta en este navegador.',
+                otherAccount: true,
+              )
+            : null;
+      }
       final platform = data is Map ? data['plataforma'] : null;
-      return platform is String
-          ? 'Tu sesión se cerró porque iniciaste sesión en '
-                '${sessionPlatformLabel(platform)}.'
-          : 'Tu sesión expiró. Inicia sesión nuevamente.';
+      return (
+        message: platform is String
+            ? 'Tu sesión se cerró porque iniciaste sesión en '
+                  '${sessionPlatformLabel(platform)}.'
+            : 'Tu sesión expiró. Inicia sesión nuevamente.',
+        otherAccount: false,
+      );
     } on Exception {
       return null;
     }

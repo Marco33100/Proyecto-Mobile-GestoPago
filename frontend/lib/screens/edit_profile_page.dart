@@ -127,7 +127,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           'numeroInterior': _optional('numeroInterior'),
         },
       });
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context, true);
     } on PaymentFailure catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {

@@ -5,14 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestopago_app/main.dart';
 import 'package:gestopago_app/models/login_session.dart';
+import 'package:gestopago_app/screens/admin_search_page.dart';
 import 'package:gestopago_app/screens/home_page.dart';
 import 'package:gestopago_app/screens/login_page.dart';
+import 'package:gestopago_app/services/admin_api_service.dart';
 import 'package:gestopago_app/services/auth_api_service.dart';
+import 'package:gestopago_app/services/payment_api_service.dart';
 import 'package:gestopago_app/storage/session_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-LoginSession testSession() => LoginSession(
+LoginSession testSession({String rol = 'CLIENTE'}) => LoginSession(
   accessToken: 'token-prueba',
   tokenType: 'Bearer',
   expiresAt: DateTime.now().add(const Duration(hours: 1)),
@@ -20,6 +23,7 @@ LoginSession testSession() => LoginSession(
   email: 'uno@example.com',
   identifier: 'uno@example.com',
   fullName: 'Marco Martinez',
+  rol: rol,
 );
 
 class FakeSessionStore implements SessionStore {
@@ -235,6 +239,97 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'una respuesta que llega al cerrarse la sesion no quita el login',
+    (tester) async {
+      final store = FakeSessionStore()..session = testSession(rol: 'EJECUTIVO');
+      var replaced = false;
+      final client = MockClient(
+        (_) async => replaced
+            ? http.Response('{"codigo":2,"datos":{"plataforma":"WEB"}}', 401)
+            : http.Response('{"codigo":1,"datos":{}}', 200),
+      );
+      addTearDown(client.close);
+      final answer = Completer<http.Response>();
+      final actions = MockClient((_) => answer.future);
+      addTearDown(actions.close);
+      final user = testSession(rol: 'EJECUTIVO');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SessionGate(
+            authApi: AuthApiService(client),
+            sessionStore: store,
+            sessionCheckInterval: const Duration(seconds: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      unawaited(
+        Navigator.of(tester.element(find.byType(HomePage))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ClientDetailPage(
+              client: const {'id': 7, 'nombre': 'Ana', 'activo': false},
+              api: AdminApiService(PaymentApiService(actions, user), user),
+              authApi: AuthApiService(client),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Reactivar cliente'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reactivar cliente'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirmar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      replaced = true;
+      while (store.session != null) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      // La pantalla todavía se está cerrando cuando contesta el servidor.
+      answer.complete(http.Response('{"codigo":1,"datos":{"id":7}}', 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('otra cuenta en el mismo navegador cierra la pantalla anterior', (
+    tester,
+  ) async {
+    final store = FakeSessionStore()..session = testSession();
+    var other = false;
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"codigo":1,"datos":{"id":"${other ? 'otro' : 'usuario'}"}}',
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SessionGate(
+          authApi: AuthApiService(client),
+          sessionStore: store,
+          sessionCheckInterval: const Duration(seconds: 1),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget, reason: 'misma cuenta');
+
+    other = true;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.textContaining('otra cuenta'), findsOneWidget);
+    expect(store.clears, 0, reason: 'lo guardado es de la cuenta nueva');
+  });
 
   testWidgets('sin red la revision periodica no cierra la sesion', (
     tester,

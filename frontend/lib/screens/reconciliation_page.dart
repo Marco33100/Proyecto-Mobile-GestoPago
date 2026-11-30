@@ -286,7 +286,7 @@ class _ProposalCreatePageState extends State<ProposalCreatePage> {
           builder: (_) => ProposalReviewPage(api: widget.api, proposalId: _id),
         ),
       );
-      if (mounted) Navigator.pop(context);
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
         setState(() {
