@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/catalog.dart';
 import '../services/admin_api_service.dart';
 import '../services/auth_api_service.dart';
 import '../services/payment_api_service.dart';
@@ -8,7 +9,9 @@ import '../utils/money_format.dart';
 import '../utils/date_only.dart';
 import '../validation/input_filters.dart';
 import '../widgets/surfaces.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/management_layout.dart';
+import '../widgets/profile_header.dart';
 import '../widgets/responsive.dart';
 import 'register_page.dart';
 
@@ -356,7 +359,7 @@ class _AdminSearchPageState extends State<AdminSearchPage> {
               ),
             ),
             const SizedBox(width: AppSpace.sm),
-            _StatusPill(active: active),
+            StatusPill(active: active, label: active ? 'Activo' : 'Inactivo'),
           ],
         ),
         const SizedBox(height: AppSpace.md),
@@ -383,28 +386,6 @@ class _AdminSearchPageState extends State<AdminSearchPage> {
       ],
     );
   }
-}
-
-/// Estado con color y texto (el color nunca va solo).
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.active});
-
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: active ? successSurface : errorSurface,
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Text(
-      active ? 'Activo' : 'Inactivo',
-      style: Theme.of(
-        context,
-      ).textTheme.labelMedium?.copyWith(color: active ? ink : errorOnSurface),
-    ),
-  );
 }
 
 String clientName(Map<String, dynamic> client) =>
@@ -434,14 +415,26 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
   /// Solicitud por cuenta y monto: reintentar tras un fallo de red no duplica.
   final _balanceRequests = <String, String>{};
 
-  Future<void> _assignBalance(String account) async {
-    final amount = await _askAmount(account);
+  Future<void> _assignBalance(Map<String, dynamic> accountData) async {
+    final account = accountData['numeroCuenta'] as String;
+    final amount = await _askAmount(accountData);
     if (amount == null || !mounted) return;
     final money = MoneyFormat.mxn(amount);
     final confirmed = await confirmManagementAction(
       context,
       'Asignar saldo',
-      'Se sumarán $money a la cuenta $account. Esta operación no se puede deshacer.',
+      'Esta operación no se puede deshacer.',
+      icon: Icons.account_balance_wallet_outlined,
+      child: _DialogSummary(
+        children: [
+          LabeledValue(
+            'Se sumarán',
+            money,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          LabeledValue('A la cuenta', account),
+        ],
+      ),
     );
     if (!confirmed || !mounted) return;
     final requestId = _balanceRequests.putIfAbsent(
@@ -458,7 +451,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
     });
   }
 
-  Future<String?> _askAmount(String account) {
+  Future<String?> _askAmount(Map<String, dynamic> account) {
     final form = GlobalKey<FormState>();
     var amount = '';
     void submit(BuildContext context) {
@@ -467,54 +460,51 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
 
     return showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Asignar saldo'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Cuenta $account'),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const ValueKey('assign-amount'),
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+      builder: (context) => AppDialog(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Asignar saldo',
+        confirmLabel: 'Continuar',
+        onConfirm: () => submit(context),
+        child: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _DialogSummary(
+                children: [
+                  LabeledValue('Cuenta', '${account['numeroCuenta']}'),
+                  LabeledValue(
+                    'Disponible ahora',
+                    MoneyFormat.mxn(account['saldoDisponible']),
                   ),
-                  inputFormatters: InputFilters.forField('monto'),
-                  decoration: const InputDecoration(
-                    labelText: 'Monto a sumar',
-                    errorMaxLines: 2,
-                    prefixText: '\$ ',
-                  ),
-                  onChanged: (value) => amount = value,
-                  onFieldSubmitted: (_) => submit(context),
-                  validator: (value) =>
-                      RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(value ?? '') &&
-                          RegExp('[1-9]').hasMatch(value!)
-                      ? null
-                      : 'Escribe un monto mayor que cero, por ejemplo 150.50',
+                ],
+              ),
+              const SizedBox(height: AppSpace.lg),
+              TextFormField(
+                key: const ValueKey('assign-amount'),
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
-            ),
+                inputFormatters: InputFilters.forField('monto'),
+                style: Theme.of(context).textTheme.titleLarge,
+                decoration: const InputDecoration(
+                  labelText: 'Monto a sumar',
+                  errorMaxLines: 2,
+                  prefixText: '\$ ',
+                ),
+                onChanged: (value) => amount = value,
+                onFieldSubmitted: (_) => submit(context),
+                validator: (value) =>
+                    RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(value ?? '') &&
+                        RegExp('[1-9]').hasMatch(value!)
+                    ? null
+                    : 'Escribe un monto mayor que cero, por ejemplo 150.50',
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Volver'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
-            onPressed: () => submit(context),
-            child: const Text('Continuar'),
-          ),
-        ],
       ),
     );
   }
@@ -538,7 +528,17 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
         'La cuenta volverá a permitir operaciones. No se cambia su saldo.',
       ),
     };
-    final confirmed = await confirmManagementAction(context, title, message);
+    final confirmed = await confirmManagementAction(
+      context,
+      title,
+      message,
+      icon: active
+          ? Icons.restart_alt_rounded
+          : account == null
+          ? Icons.person_off_outlined
+          : Icons.block_rounded,
+      danger: !active,
+    );
     if (!confirmed || !mounted) return;
     await _run(() {
       if (account != null) return widget.api.setAccountActive(account, active);
@@ -592,137 +592,265 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
     final client = widget.client;
     final accounts = (client['cuentas'] as List? ?? [])
         .whereType<Map<String, dynamic>>();
+    final accountCards = [
+      if (accounts.isEmpty)
+        const ManagementCard(children: [Text('Sin cuentas registradas.')]),
+      for (final account in accounts) _accountCard(account),
+    ];
     // Salir a medio envío perdería la solicitud y repetirla duplicaría el saldo.
     return PopScope(
       canPop: !_busy,
       child: ManagementLayout(
         title: 'Detalle del cliente',
+        showHeading: false,
         busy: _busy,
         error: _error,
         maxWidth: ContentWidth.wide,
         children: [
-          Text(
-            clientName(client),
-            style: Theme.of(context).textTheme.headlineSmall,
+          ProfileHeader(
+            name: clientName(client),
+            email: '${client['correo'] ?? ''}',
+            role: 'Cliente',
+            active: client['activo'] as bool?,
           ),
-          const SizedBox(height: 12),
-          ResponsiveGrid(
-            minItemWidth: 340,
-            maxColumns: 2,
-            children: [
-              ManagementCard(
+          const SizedBox(height: AppSpace.xl),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // En teléfono lo primero es la cuenta: es lo que se viene a operar.
+              if (constraints.maxWidth < 720) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [...accountCards, _information(), _access()],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final field in [
-                    ('correo', 'Correo'),
-                    ('telefonoMovil', 'Teléfono móvil'),
-                    ('telefonoAlternativo', 'Teléfono alternativo'),
-                    ('curp', 'CURP'),
-                    ('rfc', 'RFC'),
-                    ('fechaNacimiento', 'Fecha de nacimiento'),
-                    ('sexo', 'Sexo'),
-                    ('estadoCivil', 'Estado civil'),
-                    ('nacionalidad', 'Nacionalidad'),
-                    ('ocupacion', 'Ocupación'),
-                    ('empresa', 'Empresa'),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: SelectableText(
-                        '${field.$2}: ${client[field.$1] ?? 'Sin dato'}',
-                      ),
+                  Expanded(flex: 3, child: _information()),
+                  const SizedBox(width: AppSpace.xl),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...accountCards, _access()],
                     ),
-                  Text(
-                    'Ingreso mensual: ${MoneyFormat.mxn(client['ingresoMensual'])}',
                   ),
                 ],
-              ),
-              if (client['domicilio'] case final Map address)
-                ManagementCard(
-                  children: [
-                    Text(
-                      'Domicilio',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      [
-                            'calle',
-                            'numeroExterior',
-                            'numeroInterior',
-                            'colonia',
-                            'municipio',
-                            'estado',
-                            'codigoPostal',
-                            'pais',
-                          ]
-                          .map((key) => address[key]?.toString() ?? '')
-                          .where((v) => v.isNotEmpty)
-                          .join(', '),
-                    ),
-                  ],
-                ),
-              for (final account in accounts)
-                ManagementCard(
-                  children: [
-                    SelectableText('${account['numeroCuenta']}'),
-                    Text(
-                      'Disponible: ${MoneyFormat.mxn(account['saldoDisponible'])}',
-                    ),
-                    Text(
-                      'Retenido: ${MoneyFormat.mxn(account['saldoRetenido'])}',
-                    ),
-                    Text(
-                      account['activa'] == true
-                          ? 'Cuenta activa'
-                          : 'Cuenta inactiva',
-                    ),
-                    if (account['activa'] == true)
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _assignBalance(
-                                account['numeroCuenta'] as String,
-                              ),
-                        child: const Text('Asignar saldo'),
-                      ),
-                    // El servidor no reactiva cuentas de un cliente inactivo.
-                    if (account['activa'] == true || client['activo'] == true)
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _setActive(
-                                account['activa'] != true,
-                                account: account['numeroCuenta'] as String,
-                              ),
-                        child: Text(
-                          account['activa'] == true
-                              ? 'Desactivar cuenta'
-                              : 'Reactivar cuenta',
-                        ),
-                      ),
-                  ],
-                ),
-            ],
+              );
+            },
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _edit,
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Editar información'),
-              ),
-            ),
-          ),
-          if (client['activo'] case final bool active)
-            TextButton(
-              onPressed: _busy ? null : () => _setActive(!active),
-              child: Text(
-                active ? 'Desactivar cliente y cuentas' : 'Reactivar cliente',
-              ),
-            ),
         ],
       ),
     );
   }
+
+  Widget _information() {
+    final client = widget.client;
+    final address = client['domicilio'];
+    String value(String key) =>
+        textOf(client[key]).isEmpty ? 'Sin dato' : textOf(client[key]);
+    return ManagementCard(
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text('Información', style: Theme.of(context).textTheme.titleLarge),
+            TextButton.icon(
+              onPressed: _busy ? null : _edit,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar información'),
+            ),
+          ],
+        ),
+        _section('Contacto', [
+          LabeledValue('Correo', value('correo')),
+          LabeledValue('Teléfono móvil', value('telefonoMovil')),
+          LabeledValue('Teléfono alternativo', value('telefonoAlternativo')),
+        ]),
+        _section('Datos personales', [
+          LabeledValue('CURP', value('curp')),
+          LabeledValue('RFC', value('rfc')),
+          LabeledValue(
+            'Fecha de nacimiento',
+            value('fechaNacimiento').split('-').reversed.join('/'),
+          ),
+          LabeledValue('Sexo', _readable(value('sexo'))),
+          LabeledValue('Estado civil', _readable(value('estadoCivil'))),
+          LabeledValue('Nacionalidad', value('nacionalidad')),
+        ]),
+        _section('Empleo', [
+          LabeledValue('Ocupación', value('ocupacion')),
+          LabeledValue('Empresa', value('empresa')),
+          LabeledValue(
+            'Ingreso mensual',
+            MoneyFormat.mxn(client['ingresoMensual']),
+          ),
+        ]),
+        if (address is Map)
+          _section('Domicilio', [
+            LabeledValue(
+              'Calle y número',
+              [
+                textOf(address['calle']),
+                textOf(address['numeroExterior']),
+                if (textOf(address['numeroInterior']).isNotEmpty)
+                  'Int. ${textOf(address['numeroInterior'])}',
+              ].join(' '),
+            ),
+            LabeledValue('Colonia', textOf(address['colonia'])),
+            LabeledValue('Municipio', textOf(address['municipio'])),
+            LabeledValue('Estado', textOf(address['estado'])),
+            LabeledValue('Código postal', textOf(address['codigoPostal'])),
+            LabeledValue('País', textOf(address['pais'])),
+          ]),
+      ],
+    );
+  }
+
+  /// "NO_BINARIO" -> "No binario".
+  static String _readable(String value) => value == 'UNION_LIBRE'
+      ? 'Unión libre'
+      : value[0] + value.substring(1).toLowerCase().replaceAll('_', ' ');
+
+  Widget _section(String title, List<Widget> values) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Divider(height: AppSpace.xl),
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: AppSpace.md),
+      ResponsiveGrid(
+        minItemWidth: 200,
+        maxColumns: 2,
+        spacing: AppSpace.lg,
+        children: [
+          for (final value in values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: value,
+            ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _accountCard(Map<String, dynamic> account) {
+    final active = account['activa'] == true;
+    final textTheme = Theme.of(context).textTheme;
+    return ManagementCard(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Cuenta', style: textTheme.titleLarge)),
+            StatusPill(active: active, label: active ? 'Activa' : 'Inactiva'),
+          ],
+        ),
+        const SizedBox(height: AppSpace.xs),
+        SelectableText(
+          '${account['numeroCuenta']}',
+          style: textTheme.bodyMedium?.copyWith(color: mutedInk),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        LabeledValue(
+          'Disponible',
+          MoneyFormat.mxn(account['saldoDisponible']),
+          style: textTheme.headlineSmall,
+        ),
+        const SizedBox(height: AppSpace.md),
+        LabeledValue('Retenido', MoneyFormat.mxn(account['saldoRetenido'])),
+        if (active) ...[
+          const SizedBox(height: AppSpace.lg),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _assignBalance(account),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Asignar saldo'),
+          ),
+        ],
+        // El servidor no reactiva cuentas de un cliente inactivo.
+        if (active || widget.client['activo'] == true) ...[
+          SizedBox(height: active ? AppSpace.sm : AppSpace.lg),
+          _stateButton(
+            active: active,
+            label: active ? 'Desactivar cuenta' : 'Reactivar cuenta',
+            onPressed: () =>
+                _setActive(!active, account: account['numeroCuenta'] as String),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _access() {
+    if (widget.client['activo'] case final bool active) {
+      return ManagementCard(
+        children: [
+          Text(
+            'Acceso del cliente',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            active
+                ? 'Puede iniciar sesión y usar sus cuentas activas.'
+                : 'No puede iniciar sesión hasta que lo reactives.',
+          ),
+          const SizedBox(height: AppSpace.lg),
+          _stateButton(
+            active: active,
+            label: active
+                ? 'Desactivar cliente y cuentas'
+                : 'Reactivar cliente',
+            onPressed: () => _setActive(!active),
+          ),
+        ],
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  /// Quitar acceso se distingue en rojo; devolverlo es la acción principal.
+  Widget _stateButton({
+    required bool active,
+    required String label,
+    required VoidCallback onPressed,
+  }) => active
+      ? OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: errorOnSurface,
+            side: BorderSide(color: errorOnSurface.withValues(alpha: 0.45)),
+          ),
+          onPressed: _busy ? null : onPressed,
+          icon: const Icon(Icons.block_rounded),
+          label: Text(label),
+        )
+      : FilledButton.icon(
+          onPressed: _busy ? null : onPressed,
+          icon: const Icon(Icons.restart_alt_rounded),
+          label: Text(label),
+        );
+}
+
+/// Datos que el ejecutivo debe revisar antes de confirmar.
+class _DialogSummary extends StatelessWidget {
+  const _DialogSummary({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpace.lg),
+    decoration: BoxDecoration(
+      color: paper,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (index, child) in children.indexed) ...[
+          if (index > 0) const SizedBox(height: AppSpace.md),
+          child,
+        ],
+      ],
+    ),
+  );
 }

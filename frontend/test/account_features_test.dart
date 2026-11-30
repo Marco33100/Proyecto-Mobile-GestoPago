@@ -238,7 +238,8 @@ void main() {
         '/api/cuentas/consulta',
         '/api/cuentas/saldo/consulta',
       ]);
-      expect(find.text(r'Retenido: $10.00 MXN'), findsOneWidget);
+      expect(find.text('Retenido'), findsOneWidget);
+      expect(find.text(r'$10.00 MXN'), findsOneWidget);
       await tap(tester, find.text('Actualizar saldo'));
       expect(calls.last, '/api/cuentas/saldo/consulta');
     },

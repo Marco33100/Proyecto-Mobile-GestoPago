@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import 'app_dialog.dart';
 import 'paper_background.dart';
 import 'status_message.dart';
 
@@ -11,6 +12,7 @@ class ManagementLayout extends StatelessWidget {
     this.busy = false,
     this.error,
     this.maxWidth = ContentWidth.page,
+    this.showHeading = true,
   });
   final String title;
   final List<Widget> children;
@@ -20,6 +22,9 @@ class ManagementLayout extends StatelessWidget {
   /// Ancho máximo del contenido. Las pantallas con listados usan
   /// [ContentWidth.wide] para aprovechar escritorio y web.
   final double maxWidth;
+
+  /// Falso si el contenido ya empieza con su propio encabezado.
+  final bool showHeading;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -34,11 +39,13 @@ class ManagementLayout extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 20),
+                  if (showHeading) ...[
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                   if (busy)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 16),
@@ -91,27 +98,19 @@ class ManagementCard extends StatelessWidget {
 Future<bool> confirmManagementAction(
   BuildContext context,
   String title,
-  String detail,
-) async =>
+  String detail, {
+  IconData icon = Icons.help_outline_rounded,
+  bool danger = false,
+  Widget? child,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Text(detail),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Volver'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmar'),
-          ),
-        ],
+      builder: (_) => AppDialog(
+        icon: icon,
+        title: title,
+        message: detail,
+        danger: danger,
+        child: child,
       ),
     ) ??
     false;

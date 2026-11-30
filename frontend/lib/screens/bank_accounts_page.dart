@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../utils/money_format.dart';
 import '../widgets/management_layout.dart';
 import '../widgets/responsive.dart';
+import '../widgets/surfaces.dart';
 
 class BankAccountsPage extends StatefulWidget {
   const BankAccountsPage({super.key, required this.api});
@@ -19,6 +20,7 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
   AdminPageResult? _page;
   Map<String, dynamic>? _account;
   Map<String, dynamic>? _balance;
+  final _accountKey = GlobalKey();
   bool _busy = false;
   String? _error;
   @override
@@ -72,7 +74,20 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
       final account = await widget.api.account(selected);
       if (mounted) setState(() => _account = account);
       final balance = await widget.api.balance(selected);
-      if (mounted) setState(() => _balance = balance);
+      if (!mounted) return;
+      setState(() => _balance = balance);
+      // Elegida desde el listado, la cuenta queda arriba y fuera de la vista.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _accountKey.currentContext;
+        if (target != null && target.mounted) {
+          Scrollable.ensureVisible(
+            target,
+            alignment: 0.1,
+            duration: AppMotion.of(target, AppMotion.page),
+            curve: AppMotion.curve,
+          );
+        }
+      });
     });
   }
 
@@ -97,69 +112,134 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
       const Text(
         'Consulta una cuenta por su número o selecciona una cuenta activa del listado.',
       ),
-      const SizedBox(height: 18),
-      Form(
-        key: _form,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextFormField(
-              key: const ValueKey('account-number'),
-              controller: _number,
-              enabled: !_busy,
-              maxLength: 24,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'Número de cuenta',
-                hintText: 'CTA-…',
-              ),
-              validator: (v) =>
-                  RegExp(
-                    r'^CTA-[0-9A-F]{20}$',
-                    caseSensitive: false,
-                  ).hasMatch(v?.trim() ?? '')
-                  ? null
-                  : 'Escribe CTA- y los 20 caracteres de la cuenta',
+      const SizedBox(height: AppSpace.lg),
+      ManagementCard(
+        children: [
+          Form(
+            key: _form,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final field = TextFormField(
+                  key: const ValueKey('account-number'),
+                  controller: _number,
+                  enabled: !_busy,
+                  maxLength: 24,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Número de cuenta',
+                    hintText: 'CTA-…',
+                    counterText: '',
+                  ),
+                  onFieldSubmitted: (_) => _lookup(),
+                  validator: (v) =>
+                      RegExp(
+                        r'^CTA-[0-9A-F]{20}$',
+                        caseSensitive: false,
+                      ).hasMatch(v?.trim() ?? '')
+                      ? null
+                      : 'Escribe CTA- y los 20 caracteres de la cuenta',
+                );
+                final button = FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(60),
+                  ),
+                  onPressed: _busy ? null : () => _lookup(),
+                  icon: const Icon(Icons.search),
+                  label: const Text('Consultar cuenta'),
+                );
+                if (constraints.maxWidth < Breakpoints.medium) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      field,
+                      const SizedBox(height: AppSpace.md),
+                      button,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: AppSpace.lg),
+                    SizedBox(width: 220, child: button),
+                  ],
+                );
+              },
             ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: FilledButton.icon(
-                onPressed: _busy ? null : () => _lookup(),
-                icon: const Icon(Icons.search),
-                label: const Text('Consultar cuenta'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-      const SizedBox(height: 22),
-      if (_account case final account?)
-        ManagementCard(
-          children: [
-            Text(
-              'Cuenta consultada',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            SelectableText('${account['numeroCuenta']}'),
-            Text(account['activa'] == true ? 'Activa' : 'Inactiva'),
-            const SizedBox(height: 12),
-            if (_balance case final balance?) ...[
-              Text('Saldo: ${MoneyFormat.mxn(balance['saldo'])}'),
-              Text(
-                'Disponible: ${MoneyFormat.mxn(balance['saldoDisponible'])}',
+      if (_account case final account?) ...[
+        InkPanel(
+          key: _accountKey,
+          padding: const EdgeInsets.all(AppSpace.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // En teléfono el estado baja: el número no debe partirse.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: AppSpace.md,
+                runSpacing: AppSpace.md,
+                children: [
+                  LabeledValue(
+                    'Cuenta consultada',
+                    '${account['numeroCuenta']}',
+                    onInk: true,
+                  ),
+                  StatusPill(
+                    active: account['activa'] == true,
+                    label: account['activa'] == true ? 'Activa' : 'Inactiva',
+                  ),
+                ],
               ),
-              Text('Retenido: ${MoneyFormat.mxn(balance['saldoRetenido'])}'),
-            ] else
-              const Text(
-                'No se pudo actualizar el saldo. Vuelve a consultarlo.',
+              const SizedBox(height: AppSpace.lg),
+              if (_balance case final balance?)
+                Wrap(
+                  spacing: AppSpace.xxxl,
+                  runSpacing: AppSpace.lg,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  children: [
+                    LabeledValue(
+                      'Disponible',
+                      MoneyFormat.mxn(balance['saldoDisponible']),
+                      style: Theme.of(context).textTheme.headlineMedium,
+                      onInk: true,
+                    ),
+                    LabeledValue(
+                      'Saldo',
+                      MoneyFormat.mxn(balance['saldo']),
+                      onInk: true,
+                    ),
+                    LabeledValue(
+                      'Retenido',
+                      MoneyFormat.mxn(balance['saldoRetenido']),
+                      onInk: true,
+                    ),
+                  ],
+                )
+              else
+                Text(
+                  _busy
+                      ? 'Consultando el saldo…'
+                      : 'No se pudo actualizar el saldo. Vuelve a consultarlo.',
+                  style: const TextStyle(color: onInkMuted),
+                ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: warmSurface),
+                  onPressed: _busy ? null : _refreshBalance,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Actualizar saldo'),
+                ),
               ),
-            TextButton.icon(
-              onPressed: _busy ? null : _refreshBalance,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Actualizar saldo'),
-            ),
-          ],
+            ],
+          ),
         ),
+        const SizedBox(height: AppSpace.xl),
+      ],
       Row(
         children: [
           Expanded(
@@ -186,15 +266,28 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
             for (final item in page.items)
               ManagementCard(
                 children: [
-                  SelectableText('${item['numeroCuenta']}'),
-                  Text(
-                    'Disponible: ${MoneyFormat.mxn(item['saldoDisponible'])}',
+                  SelectableText(
+                    '${item['numeroCuenta']}',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: mutedInk),
                   ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _lookup(item['numeroCuenta'] as String),
-                    child: const Text('Ver cuenta y saldo'),
+                  const SizedBox(height: AppSpace.md),
+                  LabeledValue(
+                    'Disponible',
+                    MoneyFormat.mxn(item['saldoDisponible']),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _lookup(item['numeroCuenta'] as String),
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      label: const Text('Ver cuenta y saldo'),
+                    ),
                   ),
                 ],
               ),

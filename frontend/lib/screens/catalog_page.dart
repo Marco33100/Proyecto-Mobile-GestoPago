@@ -4,6 +4,7 @@ import '../models/catalog.dart';
 import '../models/login_session.dart';
 import '../services/payment_api_service.dart';
 import '../theme.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/paper_background.dart';
 import '../widgets/status_message.dart';
 import '../widgets/surfaces.dart';
@@ -155,27 +156,15 @@ class _CatalogPageState extends State<CatalogPage> {
   Future<bool> _confirmSeePending() async =>
       await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          icon: const Icon(Icons.hourglass_top_rounded),
-          title: const Text('Tienes un pago en proceso'),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: const Text(
+        builder: (_) => const AppDialog(
+          icon: Icons.hourglass_top_rounded,
+          title: 'Tienes un pago en proceso',
+          message:
               'Antes de hacer otra compra necesitamos conocer el resultado del '
               'pago anterior. Revisa su estado; cuando termine podrás comprar '
               'este producto.',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Ahora no'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Ver estado del pago'),
-            ),
-          ],
+          cancelLabel: 'Ahora no',
+          confirmLabel: 'Ver estado del pago',
         ),
       ) ??
       false;
@@ -583,7 +572,6 @@ class ServiceProductsPage extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: warmSurface,
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (context) =>
           ProductDetailSheet(service: service, product: product),

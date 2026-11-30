@@ -253,6 +253,7 @@ class _ProposalCreatePageState extends State<ProposalCreatePage> {
       context,
       'Registrar propuesta',
       'Se registrará la evidencia para que otro operador la revise. El saldo todavía no cambiará.',
+      icon: Icons.fact_check_outlined,
     );
     if (!confirmed || !mounted || _busy) return;
     setState(() {
@@ -488,6 +489,8 @@ class _ProposalReviewPageState extends State<ProposalReviewPage> {
       approve
           ? 'Esta decisión puede confirmar el cargo o liberar la retención según el resultado propuesto. ¿Confirmas la evidencia y la resolución?'
           : 'El pago conservará su estado y su retención. ¿Deseas rechazar esta propuesta?',
+      icon: approve ? Icons.fact_check_outlined : Icons.cancel_outlined,
+      danger: !approve,
     );
     if (!confirmed || !mounted || _busy) return;
     setState(() {
