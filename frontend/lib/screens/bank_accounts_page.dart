@@ -108,6 +108,14 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
     busy: _busy,
     error: _error,
     maxWidth: ContentWidth.wide,
+    pagination: _page?.paged != true
+        ? null
+        : PaginationBar(
+            page: _page!.page,
+            isLast: _page!.last,
+            busy: _busy,
+            onPage: _load,
+          ),
     children: [
       const Text(
         'Consulta una cuenta por su número o selecciona una cuenta activa del listado.',
@@ -292,12 +300,6 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
                 ],
               ),
           ],
-        ),
-        PaginationBar(
-          page: page.page,
-          isLast: page.last,
-          busy: _busy,
-          onPage: _load,
         ),
       ],
     ],

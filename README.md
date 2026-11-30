@@ -240,7 +240,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | PATCH | `/api/cuentas` | Ejecutivo | Desactivar o reactivar una cuenta (`activa`); **409** si se reactiva la de un cliente inactivo |
 | POST | `/api/cuentas/saldo/asignar` | Ejecutivo | Suma saldo a una cuenta activa (`solicitudId`, `numeroCuenta`, `monto`); registra quién, cuánto y cuándo. Repetir la misma `solicitudId` no suma dos veces; **409** si la cuenta está inactiva |
 | POST | `/api/usuarios/busqueda` | Ejecutivo | Búsqueda de usuarios |
-| POST | `/api/pagos/conciliacion/*` | Ejecutivo habilitado | Conciliación con doble aprobación |
+| POST | `/api/pagos/conciliacion/*` | Ejecutivo | Conciliación con doble aprobación |
 
 ### 6.2 Inicio de sesión — paso 1
 

@@ -78,9 +78,17 @@ class _ReconciliationPageState extends State<ReconciliationPage> {
     busy: _busy,
     error: _error,
     maxWidth: ContentWidth.wide,
+    pagination: _result?.paged != true
+        ? null
+        : PaginationBar(
+            page: _result!.page,
+            isLast: _result!.last,
+            busy: _busy,
+            onPage: _load,
+          ),
     children: [
       const Text(
-        'Solo operadores autorizados. Una persona propone y otra revisa la evidencia y aprueba. Estas acciones no vuelven a enviar el pago.',
+        'Una persona propone y otra revisa la evidencia y aprueba. Estas acciones no vuelven a enviar el pago.',
       ),
       const SizedBox(height: 18),
       Form(
@@ -169,12 +177,6 @@ class _ReconciliationPageState extends State<ReconciliationPage> {
                 ],
               ),
           ],
-        ),
-        PaginationBar(
-          page: result.page,
-          isLast: result.last,
-          busy: _busy,
-          onPage: _load,
         ),
       ],
     ],
@@ -641,10 +643,10 @@ class _ProposalReviewPageState extends State<ProposalReviewPage> {
 }
 
 /// Mensaje de un fallo. El 403 genérico del backend no explica la causa real:
-/// la conciliación está apagada o el usuario no es operador autorizado.
+/// la conciliación está apagada o el usuario dejó de ser ejecutivo activo.
 String _failureMessage(Object e, String fallback) => e is! PaymentFailure
     ? fallback
     : e.status == 403
-    ? 'No tienes acceso a la conciliación: debe estar habilitada y tu usuario '
-          'registrado como operador autorizado.'
+    ? 'No tienes acceso a la conciliación: está desactivada en el servidor o tu '
+          'usuario ya no es un ejecutivo activo.'
     : e.message;

@@ -13,6 +13,7 @@ import 'package:gestopago_app/services/admin_api_service.dart';
 import 'package:gestopago_app/services/auth_api_service.dart';
 import 'package:gestopago_app/services/payment_api_service.dart';
 import 'package:gestopago_app/theme.dart';
+import 'package:gestopago_app/widgets/responsive.dart';
 
 LoginSession session({String role = 'EJECUTIVO'}) => LoginSession(
   accessToken: 'test-token',
@@ -528,6 +529,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No hay pagos en revisión.'), findsOneWidget);
+    // Con una sola página no se muestra el paginado.
+    expect(find.byType(PaginationBar), findsNothing);
     expect(find.text('Registrar propuesta'), findsNothing);
   });
 

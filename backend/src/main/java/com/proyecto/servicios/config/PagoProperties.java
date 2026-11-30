@@ -9,8 +9,6 @@ import java.time.Duration;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -37,7 +35,6 @@ public class PagoProperties {
     @Getter @Setter
     public static class Conciliacion {
         private boolean enabled;
-        private Set<UUID> operadores = Set.of();
         private Duration propuestaTtl = Duration.ofHours(1);
     }
 }

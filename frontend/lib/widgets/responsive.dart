@@ -112,33 +112,55 @@ class PaginationBar extends StatelessWidget {
   final ValueChanged<int> onPage;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: busy || page == 0 ? null : () => onPage(page - 1),
+  Widget build(BuildContext context) {
+    final previous = busy || page == 0 ? null : () => onPage(page - 1);
+    final next = busy || isLast ? null : () => onPage(page + 1);
+    final label = Text(
+      'Página ${page + 1}',
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
+    );
+    // En teléfono solo flechas: con texto no caben si la letra es grande.
+    if (MediaQuery.sizeOf(context).width < Breakpoints.medium) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton.outlined(
+            tooltip: 'Página anterior',
+            onPressed: previous,
             icon: const Icon(Icons.chevron_left_rounded),
-            label: const Text('Anterior'),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            'Página ${page + 1}',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
-          ),
-        ),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: busy || isLast ? null : () => onPage(page + 1),
+          const SizedBox(width: AppSpace.xl),
+          label,
+          const SizedBox(width: AppSpace.xl),
+          IconButton.outlined(
+            tooltip: 'Página siguiente',
+            onPressed: next,
             icon: const Icon(Icons.chevron_right_rounded),
-            iconAlignment: IconAlignment.end,
-            label: const Text('Siguiente'),
           ),
+        ],
+      );
+    }
+    final style = OutlinedButton.styleFrom(minimumSize: const Size(140, 44));
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        OutlinedButton.icon(
+          style: style,
+          onPressed: previous,
+          icon: const Icon(Icons.chevron_left_rounded),
+          label: const Text('Anterior'),
+        ),
+        const SizedBox(width: AppSpace.xl),
+        label,
+        const SizedBox(width: AppSpace.xl),
+        OutlinedButton.icon(
+          style: style,
+          onPressed: next,
+          icon: const Icon(Icons.chevron_right_rounded),
+          iconAlignment: IconAlignment.end,
+          label: const Text('Siguiente'),
         ),
       ],
-    ),
-  );
+    );
+  }
 }

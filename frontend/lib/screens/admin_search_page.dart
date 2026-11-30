@@ -7,6 +7,7 @@ import '../services/payment_api_service.dart';
 import '../theme.dart';
 import '../utils/money_format.dart';
 import '../utils/date_only.dart';
+import '../utils/display_format.dart';
 import '../validation/input_filters.dart';
 import '../widgets/surfaces.dart';
 import '../widgets/app_dialog.dart';
@@ -188,6 +189,14 @@ class _AdminSearchPageState extends State<AdminSearchPage> {
       busy: _busy,
       error: _error,
       maxWidth: ContentWidth.wide,
+      pagination: _result?.paged != true
+          ? null
+          : PaginationBar(
+              page: _result!.page,
+              isLast: _result!.last,
+              busy: _busy,
+              onPage: _load,
+            ),
       children: [
         Text(
           _clients
@@ -303,12 +312,6 @@ class _AdminSearchPageState extends State<AdminSearchPage> {
           ResponsiveGrid(
             children: [for (final item in result.items) _resultCard(item)],
           ),
-          PaginationBar(
-            page: result.page,
-            isLast: result.last,
-            busy: _busy,
-            onPage: _load,
-          ),
         ],
         if (_error != null)
           TextButton(
@@ -366,13 +369,11 @@ class _AdminSearchPageState extends State<AdminSearchPage> {
         if (_clients) ...[
           Text('RFC  ${item['rfc'] ?? '—'}', style: muted),
           Text('CURP  ${item['curp'] ?? '—'}', style: muted),
-        ] else ...[
+        ] else
           Text(
             'Teléfono  ${item['telefono'] ?? 'Sin teléfono asociado'}',
             style: muted,
           ),
-          SelectableText('ID  ${item['id'] ?? ''}', style: muted),
-        ],
         if (_clients)
           Align(
             alignment: Alignment.centerRight,
@@ -675,8 +676,8 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
             'Fecha de nacimiento',
             value('fechaNacimiento').split('-').reversed.join('/'),
           ),
-          LabeledValue('Sexo', _readable(value('sexo'))),
-          LabeledValue('Estado civil', _readable(value('estadoCivil'))),
+          LabeledValue('Sexo', optionLabel(value('sexo'))),
+          LabeledValue('Estado civil', optionLabel(value('estadoCivil'))),
           LabeledValue('Nacionalidad', value('nacionalidad')),
         ]),
         _section('Empleo', [
@@ -707,11 +708,6 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
       ],
     );
   }
-
-  /// "NO_BINARIO" -> "No binario".
-  static String _readable(String value) => value == 'UNION_LIBRE'
-      ? 'Unión libre'
-      : value[0] + value.substring(1).toLowerCase().replaceAll('_', ' ');
 
   Widget _section(String title, List<Widget> values) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

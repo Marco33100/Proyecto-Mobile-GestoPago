@@ -47,6 +47,13 @@ http.Response _page(List<Map<String, dynamic>> items, {required bool last}) =>
     );
 
 void main() {
+  test('los valores fijos del servidor se leen como texto normal', () {
+    expect(optionLabel('FEMENINO'), 'Femenino');
+    expect(optionLabel('NO_BINARIO'), 'No binario');
+    expect(optionLabel('UNION_LIBRE'), 'Unión libre');
+    expect(optionLabel(''), '');
+  });
+
   late List<Map<String, dynamic>> requests;
   var paid = 0;
 

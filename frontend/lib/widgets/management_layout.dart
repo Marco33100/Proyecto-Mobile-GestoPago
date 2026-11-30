@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'app_dialog.dart';
 import 'paper_background.dart';
+import 'responsive.dart';
 import 'status_message.dart';
 
 class ManagementLayout extends StatelessWidget {
@@ -13,6 +14,7 @@ class ManagementLayout extends StatelessWidget {
     this.error,
     this.maxWidth = ContentWidth.page,
     this.showHeading = true,
+    this.pagination,
   });
   final String title;
   final List<Widget> children;
@@ -26,12 +28,29 @@ class ManagementLayout extends StatelessWidget {
   /// Falso si el contenido ya empieza con su propio encabezado.
   final bool showHeading;
 
+  /// Barra fija inferior; al cambiar de página el contenido vuelve arriba.
+  final PaginationBar? pagination;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
+    bottomNavigationBar: pagination == null
+        ? null
+        : SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+              decoration: const BoxDecoration(
+                color: warmSurface,
+                border: Border(top: BorderSide(color: outlineColor)),
+              ),
+              child: pagination,
+            ),
+          ),
     body: PaperBackground(
       child: SafeArea(
         child: SingleChildScrollView(
+          key: ValueKey(pagination?.page ?? 0),
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
           child: Center(
             child: ConstrainedBox(

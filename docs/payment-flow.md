@@ -122,11 +122,10 @@ ORDER BY enviado_en;
 
 El procedimiento conserva cifrados el folio, la evidencia y la decisión de los operadores. Estos deben comprobar la autenticidad y el resultado con el proveedor: el sistema no puede verificar por sí solo que el texto presentado sea auténtico. No interpretar un silencio, HTTP 500, timeout o vencimiento de ventana como autorización de devolución. Para declarar `NO_APLICADO_DEFINITIVO`, la evidencia debe confirmar tanto la no aplicación como que no puede aplicarse posteriormente; de otro modo se mantiene REVISION. La conciliación no reenvía sendTx.
 
-La función está deshabilitada por defecto. Solo debe habilitarse tras designar al menos dos usuarios EJECUTIVO activos e independientes y acordar el procedimiento con el proveedor. La lista de UUID es una lista explícita de operadores, no identifica a los clientes. Ejemplo de configuración externa con marcadores que deben sustituirse:
+Cualquier usuario EJECUTIVO activo puede conciliar, pero quien propone no puede aprobar: se necesitan al menos dos ejecutivos. Está habilitada por defecto; `GESTOPAGO_RECONCILIATION_ENABLED=false` la apaga. Configuración:
 
 ```properties
 gestopago.pagos.conciliacion.enabled=true
-gestopago.pagos.conciliacion.operadores=UUID_EJECUTIVO_1,UUID_EJECUTIVO_2
 gestopago.pagos.conciliacion.propuesta-ttl=1h
 ```
 
