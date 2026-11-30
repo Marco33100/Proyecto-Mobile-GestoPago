@@ -113,6 +113,10 @@ ThemeData gestopagoTheme() {
         onTertiary: Colors.white,
         surface: paper,
         onSurface: const Color(0xFF202A22),
+        // Diálogos, hojas, calendario y menús: la superficie de las tarjetas.
+        surfaceContainerLow: warmSurface,
+        surfaceContainer: warmSurface,
+        surfaceContainerHigh: warmSurface,
         outline: const Color(0xFF8B927F),
         outlineVariant: outlineColor,
         error: const Color(0xFF9C3F36),
@@ -213,6 +217,21 @@ ThemeData gestopagoTheme() {
         color: ink,
         fontSize: 19,
         fontWeight: FontWeight.w700,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      barrierColor: inkDeep.withValues(alpha: 0.6),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: const BorderSide(color: outlineColor),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      dragHandleColor: fieldOutline,
+      modalBarrierColor: inkDeep.withValues(alpha: 0.6),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(

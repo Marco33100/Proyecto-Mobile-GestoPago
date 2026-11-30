@@ -104,6 +104,71 @@ class IconBadge extends StatelessWidget {
   );
 }
 
+/// Estado con color y texto (el color nunca va solo).
+class StatusPill extends StatelessWidget {
+  const StatusPill({super.key, required this.active, required this.label});
+
+  final bool active;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: active ? successSurface : errorSurface,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Text(
+      label,
+      style: Theme.of(
+        context,
+      ).textTheme.labelMedium?.copyWith(color: active ? ink : errorOnSurface),
+    ),
+  );
+}
+
+/// Dato con su etiqueta arriba; el valor se puede copiar.
+class LabeledValue extends StatelessWidget {
+  const LabeledValue(
+    this.label,
+    this.value, {
+    super.key,
+    this.style,
+    this.onInk = false,
+  });
+
+  final String label;
+  final String value;
+  final TextStyle? style;
+
+  /// Colores para paneles oscuros ([InkPanel]).
+  final bool onInk;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: textTheme.bodySmall?.copyWith(
+            color: onInk ? onInkMuted : mutedInk,
+          ),
+        ),
+        const SizedBox(height: 2),
+        SelectableText(
+          value,
+          style: (style ?? textTheme.titleMedium)?.copyWith(
+            color: onInk ? warmSurface : null,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Tarjeta de acción: ícono, título, descripción y flecha.
 class ActionCard extends StatelessWidget {
   const ActionCard({

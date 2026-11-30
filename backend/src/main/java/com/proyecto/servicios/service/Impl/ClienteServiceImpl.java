@@ -265,6 +265,30 @@ public class ClienteServiceImpl implements ClienteService {
         }
     }
 
+    @Override
+    @Transactional(transactionManager = "sfTransactionManager")
+    public ClienteResponse reactivar(Long id) {
+        validarId(id);
+        try {
+            ClienteEntity cliente = clienteRepository.findByIdForUpdate(id);
+            if (cliente == null) {
+                throw new ClienteNoEncontradoException("No existe un cliente con ID " + id);
+            }
+            if (!cliente.isActivo()) {
+                // Las cuentas no se tocan: alguna pudo darse de baja por separado antes que el cliente.
+                cliente.reactivar(Instant.now());
+                clienteRepository.saveAndFlush(cliente);
+                reactivarUsuario(id);
+            }
+            return cargarRespuesta(cliente);
+        } catch (OptimisticLockingFailureException exception) {
+            throw exception;
+        } catch (DataAccessException exception) {
+            log.error("Error de base de datos al reactivar el cliente {}: {}", id, exception.getClass().getSimpleName());
+            throw new ClientePersistenceException("No fue posible reactivar el cliente", exception);
+        }
+    }
+
     private void actualizarUsuario(ClienteEntity cliente) {
         UserEntity usuario = userRepository.findByClienteIdForUpdate(cliente.getId());
         if (usuario == null) {
@@ -288,6 +312,14 @@ public class ClienteServiceImpl implements ClienteService {
             usuario.desactivar();
             userRepository.saveAndFlush(usuario);
             invalidarSesion(usuario, usuario.getEmail());
+        }
+    }
+
+    private void reactivarUsuario(Long clienteId) {
+        UserEntity usuario = userRepository.findByClienteIdForUpdate(clienteId);
+        if (usuario != null) {
+            usuario.reactivar();
+            userRepository.saveAndFlush(usuario);
         }
     }
 

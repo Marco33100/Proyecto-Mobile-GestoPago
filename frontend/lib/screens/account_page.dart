@@ -8,6 +8,7 @@ import 'edit_profile_page.dart';
 import '../theme.dart';
 import '../validation/cliente_validators.dart';
 import '../widgets/management_layout.dart';
+import '../widgets/profile_header.dart';
 import '../widgets/status_message.dart';
 import '../widgets/surfaces.dart';
 
@@ -108,6 +109,7 @@ class _AccountPageState extends State<AccountPage> {
       context,
       'Cambiar contraseña',
       'Se cerrará tu sesión. Después tendrás que iniciar sesión con la nueva contraseña.',
+      icon: Icons.lock_outline_rounded,
     );
     if (!confirmed || !mounted || _busy) return;
     setState(() {
@@ -233,12 +235,17 @@ class _AccountPageState extends State<AccountPage> {
           ),
           const SizedBox(height: AppSpace.lg),
         ],
-        _ProfileHeader(
+        ProfileHeader(
           name: name,
           email: email,
           role: widget.session.isExecutive ? 'Ejecutivo' : 'Cliente',
           active: _profile == null ? null : _profile!['activo'] == true,
-          onRefresh: _busy ? null : _load,
+          action: IconButton(
+            tooltip: 'Actualizar perfil',
+            color: warmSurface,
+            onPressed: _busy ? null : _load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ),
         const SizedBox(height: AppSpace.xl),
         LayoutBuilder(
@@ -342,124 +349,6 @@ class _AccountPageState extends State<AccountPage> {
 
   Widget _value(String label, Object value) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpace.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 4),
-        SelectableText(
-          '$value',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-      ],
-    ),
-  );
-}
-
-/// Encabezado: quién es, su rol y si la cuenta está activa.
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({
-    required this.name,
-    required this.email,
-    required this.role,
-    required this.active,
-    required this.onRefresh,
-  });
-
-  final String name;
-  final String email;
-  final String role;
-  final bool? active;
-  final VoidCallback? onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return InkPanel(
-      padding: const EdgeInsets.all(AppSpace.xl),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 32,
-            backgroundColor: warmSurface,
-            foregroundColor: ink,
-            child: Text(
-              initialsOf(name),
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
-            ),
-          ),
-          const SizedBox(width: AppSpace.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: textTheme.titleLarge?.copyWith(color: warmSurface),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  email,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(color: onInkMuted),
-                ),
-                const SizedBox(height: AppSpace.md),
-                Wrap(
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
-                  children: [
-                    _Tag(text: role),
-                    if (active != null)
-                      _Tag(
-                        text: active! ? 'Activo' : 'Inactivo',
-                        icon: active!
-                            ? Icons.check_circle_rounded
-                            : Icons.block_rounded,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Actualizar perfil',
-            color: warmSurface,
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag({required this.text, this.icon});
-
-  final String text;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: warmSurface.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 14, color: warmSurface),
-          const SizedBox(width: 4),
-        ],
-        Text(
-          text,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: warmSurface),
-        ),
-      ],
-    ),
+    child: LabeledValue(label, '$value'),
   );
 }

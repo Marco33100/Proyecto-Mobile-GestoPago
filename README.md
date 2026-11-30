@@ -41,7 +41,7 @@ todas se validan en el backend.
 | **Catálogo** | Consultar los productos reales de Gesto Pago agrupados por servicio y **categoría**; buscar (sin importar acentos); ver nombre, descripción, precio, imagen (logo del servicio o, si no tiene, sus iniciales; con ícono de categoría) y **disponibilidad** para compra. |
 | **Compra** | Elegir un producto, revisar sus datos y precio, **confirmar** y autorizar con el código TOTP. El resultado se distingue claramente: **compra exitosa, rechazada, pendiente o error de comunicación**, con confirmación visual. |
 | **Historial** | Consultar solo las **compras exitosas**: fecha y hora, producto, importe, referencia de la transacción y detalle (autorización, folio, PIN oculto por seguridad). |
-| **Gestión (ejecutivos)** | Registrar clientes (con su cuenta interna y usuario), buscarlos, consultar cuentas, dar de baja y conciliar pagos inciertos con doble aprobación. |
+| **Gestión (ejecutivos)** | Registrar clientes (con su cuenta interna y usuario), buscarlos, consultar cuentas, asignarles saldo (empiezan en $0.00), dar de baja, reactivar y conciliar pagos inciertos con doble aprobación. |
 
 Roles: `CLIENTE` (compra y consulta lo propio) y `EJECUTIVO` (administra clientes). Un cliente nunca puede
 ver ni operar datos de otro.
@@ -119,7 +119,7 @@ docs/       Documentación técnica detallada
 | Spring Security, JWT (jjwt), BCrypt | Autenticación, autorización y contraseñas |
 | TOTP (RFC 6238) | Segundo factor en login y pagos |
 | Spring Data JPA / Hibernate + PostgreSQL | Persistencia transaccional |
-| Flyway | Migraciones de base de datos (V1–V24) |
+| Flyway | Migraciones de base de datos (V1–V28) |
 | Redis | Caché del catálogo |
 | OpenFeign, Jackson XML, Apache HttpClient 5 | Integración con Gesto Pago |
 | MapStruct | Conversión de productos |
@@ -222,6 +222,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | POST | `/api/pagos/preparar` | Cliente | Prepara una compra (no cobra) |
 | POST | `/api/pagos/autorizar` | Cliente | Autoriza con TOTP y envía a Gesto Pago |
 | POST | `/api/pagos/consulta` | Cliente | Estado y comprobante de una compra |
+| POST | `/api/pagos/comprobante` | Cliente | Envía el comprobante de una compra exitosa propia (`pagoId`) al correo de la sesión, con PIN y leyenda de soporte. **409** si no es exitosa, **429** con más de 5 envíos en 5 minutos, **503** si el correo no está disponible |
 | POST | `/api/pagos/cancelar` | Cliente | Cancela una compra aún no enviada |
 | POST | `/api/pagos/historial` | Cliente | Movimientos paginados con su estado; `filtro`: `EXITOSAS` (por omisión, solo compras confirmadas), `RECHAZADAS`, `PENDIENTES` o `TODOS` |
 | POST | `/api/usuarios/consulta` | Autenticado | Perfil propio |
@@ -234,10 +235,12 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | POST | `/api/clientes/consulta` | Ejecutivo | Búsqueda de clientes |
 | PUT | `/api/clientes` | Ejecutivo | Actualizar cliente |
 | DELETE | `/api/clientes` | Ejecutivo | Baja lógica del cliente |
+| POST | `/api/clientes/reactivar` | Ejecutivo | Reactiva al cliente y su acceso (`{"id": 7}`); sus cuentas se reactivan aparte |
 | POST | `/api/cuentas/activas/consulta` | Ejecutivo | Cuentas activas |
-| PATCH | `/api/cuentas` | Ejecutivo | Desactivar una cuenta |
+| PATCH | `/api/cuentas` | Ejecutivo | Desactivar o reactivar una cuenta (`activa`); **409** si se reactiva la de un cliente inactivo |
+| POST | `/api/cuentas/saldo/asignar` | Ejecutivo | Suma saldo a una cuenta activa (`solicitudId`, `numeroCuenta`, `monto`); registra quién, cuánto y cuándo. Repetir la misma `solicitudId` no suma dos veces; **409** si la cuenta está inactiva |
 | POST | `/api/usuarios/busqueda` | Ejecutivo | Búsqueda de usuarios |
-| POST | `/api/pagos/conciliacion/*` | Ejecutivo habilitado | Conciliación con doble aprobación |
+| POST | `/api/pagos/conciliacion/*` | Ejecutivo | Conciliación con doble aprobación |
 
 ### 6.2 Inicio de sesión — paso 1
 
@@ -268,7 +271,8 @@ trae `{secreto, uri}` (`otpauth://…`) para escanearlo como QR. **No crea sesi�
 
 | HTTP | Caso |
 | --- | --- |
-| 401 | Correo o contraseña incorrectos (mismo mensaje si el usuario no existe o está inactivo) |
+| 401 | Correo o contraseña incorrectos (mismo mensaje si el usuario no existe) |
+| 403 | Cuenta inhabilitada; solo se informa si la contraseña es correcta |
 | 429 | Demasiados intentos (`Retry-After`) |
 | 400 | Datos con formato inválido |
 
@@ -541,11 +545,12 @@ Todas las respuestas de error usan `{"codigo": 2, "mensaje": "…"}` (o `"02"` e
 ## 10. Base de datos y migraciones
 
 Tablas principales: `clientes`, `domicilios`, `cuentas`, `app_users`, `user_sessions`,
-`gestopago_products`, `gestopago_tokens`, `payment_orders`, `payment_evidence`, `payment_second_factors`
-y `payment_reconciliations`.
+`gestopago_products`, `gestopago_tokens`, `payment_orders`, `payment_evidence`, `payment_second_factors`,
+`payment_reconciliations` y `asignaciones_saldo`.
 
 - Migraciones con Flyway: `db/migration` (V1–V16, historial), `db/initial` (V1 consolidada para bases
-  nuevas) y `db/payments` (V17–V24: pagos, TOTP, conciliación y plataforma de sesión). Se aplican solas
+  nuevas) y `db/payments` (V17–V28: pagos, TOTP, conciliación, plataforma de sesión,
+  catálogos de registro y asignaciones de saldo). Se aplican solas
   al arrancar.
 - **Nunca se editan migraciones ya aplicadas**; cada cambio va en una versión nueva.
 - Restricciones en la base: unicidad de CURP, RFC, correo y número de cuenta; saldo y retención no
@@ -563,13 +568,13 @@ flutter analyze
 flutter test
 ```
 
-- **Backend:** unas 615 pruebas (JUnit, Mockito, H2) de autenticación, 2FA, sesión única, permisos,
-  pagos, retenciones, concurrencia, conciliación, catálogo y errores.
+- **Backend:** unas 656 pruebas (JUnit, Mockito, H2 y, si se configura, PostgreSQL) de autenticación, 2FA, sesión única, permisos,
+  pagos, retenciones, concurrencia, conciliación, catálogo, asignación de saldo, comprobantes y errores.
 - **PostgreSQL real:** definiendo `ONBOARDING_TEST_JDBC_URL`, `ONBOARDING_TEST_DB_USER` y
   `ONBOARDING_TEST_DB_PASSWORD`, se ejecutan además las pruebas de pagos y migraciones en un schema
   temporal que se borra al terminar. Usar una base exclusiva de pruebas.
-- **Flutter:** unas 118 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
-  historial y adaptación a pantallas.
+- **Flutter:** unas 151 pruebas de login 2FA, sesión única, catálogo, compra (los 4 resultados),
+  historial, gestión y adaptación a pantallas.
 - Las pruebas usan respuestas simuladas del proveedor; la integración real se comprueba con el recorrido
   completo de la app.
 
@@ -587,10 +592,23 @@ El backend se despliega en **Render** con el perfil `render`
 | `GESTOPAGO_AUTH_ENABLED`, `GESTOPAGO_AUTH_ID_DISTRIBUIDOR`, `GESTOPAGO_AUTH_CODIGO_DISPOSITIVO`, `GESTOPAGO_AUTH_PASSWORD` | Autenticación automática con Gesto Pago |
 | `PRODUCT_SERVICE_API_KEY` | API Key del proveedor |
 | `GESTOPAGO_PAYMENTS_ENABLED`, `GESTOPAGO_CRYPTO_SECRET_KEY`, `GESTOPAGO_CRYPTO_IV` | Activar pagos y cifrado exigido por el proveedor |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Comprobantes por correo con la API de Brevo (Render bloquea SMTP en el plan gratuito). El remitente debe estar verificado en Brevo. Sin clave o remitente, solo falla el envío |
 | `WEB_ALLOWED_ORIGINS`, `WEB_SESSION_COOKIE_SAME_SITE` | Origen de la app web y política de la cookie (`None` si web y API están en sitios distintos) |
 
 Detrás del proxy de Render, `server.forward-headers-strategy=native` permite que el límite de login use la
 IP real de cada usuario.
+
+La **web** se publica en Render como Static Site (`https://gestopago-web-va1r.onrender.com`), desde la
+carpeta `frontend` y la rama `main`:
+
+| Campo | Valor |
+| --- | --- |
+| Publish Directory | `build/web` |
+| `API_BASE_URL` | La URL del propio sitio, sin `/` final. Queda fija al compilar: si cambia, hay que desplegar de nuevo |
+| Rewrite | `/api/*` → `https://gestopago-backend-vhlt.onrender.com/api/*` |
+
+Con el rewrite, web y API son el mismo origen para el navegador: la cookie de sesión usa `SameSite=Lax` y
+`WEB_ALLOWED_ORIGINS` es la URL del sitio.
 
 ## 13. Documentación complementaria
 
@@ -612,6 +630,6 @@ IP real de cada usuario.
   categoría se muestra siempre.
 - **Disponibilidad del proveedor:** si Gesto Pago no responde, las compras quedan pendientes o fallan de
   forma controlada; el catálogo sigue disponible desde PostgreSQL o Redis.
-- **Plataformas:** web y móvil comparten el mismo código Flutter (autorizado por el docente).
+- **Plataformas:** web y móvil comparten el mismo código Flutter.
 - **Cuentas internas:** los saldos son de una cuenta interna del sistema, no de un banco real.
 - **Plan gratuito de Render:** el backend se suspende por inactividad y tarda unos segundos en despertar.

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
 
 /// Un solo selector: el filtro pertenece al catálogo, no al formulario de pago.
 class CatalogProductPicker extends StatelessWidget {
@@ -37,7 +36,6 @@ class CatalogProductPicker extends StatelessWidget {
                   isScrollControlled: true,
                   useSafeArea: true,
                   showDragHandle: MediaQuery.sizeOf(context).height >= 500,
-                  backgroundColor: paper,
                   constraints: const BoxConstraints(maxWidth: 620),
                   builder: (_) => _CatalogSheet(
                     products: products,

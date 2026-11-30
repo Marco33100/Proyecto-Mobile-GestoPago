@@ -18,7 +18,10 @@ public class PagoController {
     public record VacioRequest() implements com.proyecto.servicios.model.SolicitudJson { }
     private final PagoService pagos;
     private final SegundoFactorService segundoFactor;
-    public PagoController(PagoService pagos, SegundoFactorService segundoFactor) { this.pagos = pagos; this.segundoFactor = segundoFactor; }
+    private final ComprobanteService comprobantes;
+    public PagoController(PagoService pagos, SegundoFactorService segundoFactor, ComprobanteService comprobantes) {
+        this.pagos = pagos; this.segundoFactor = segundoFactor; this.comprobantes = comprobantes;
+    }
     @ModelAttribute
     public void protegerComprobantes(jakarta.servlet.http.HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
@@ -53,6 +56,13 @@ public class PagoController {
     @PostMapping(value = "/consulta", consumes = "application/json")
     @Operation(summary = "Consulta un pago propio; no reenvia pagos ni inicia otra retencion")
     public Resultado consultar(@Valid @RequestBody ConsultaRequest request) { return Resultado.de(pagos.consultar(request)); }
+    @PostMapping(value = "/comprobante", consumes = "application/json")
+    @Operation(summary = "Envia el comprobante de una compra exitosa propia al correo del cliente",
+            description = "El destinatario es siempre el correo de la sesion. 409 si la compra no es exitosa; "
+                    + "429 con mas de 5 envios en 5 minutos; 503 si el correo no esta disponible.")
+    public com.proyecto.servicios.model.GenericResponse<ComprobanteEnviado> comprobante(@Valid @RequestBody ConsultaRequest request) {
+        return com.proyecto.servicios.model.GenericResponse.exito("Comprobante enviado", comprobantes.enviar(request));
+    }
     @PostMapping(value = "/historial", consumes = "application/json")
     @Operation(summary = "Lista los movimientos del cliente, del mas reciente al mas antiguo",
             description = "filtro: EXITOSAS (por omision, solo APLICADO), RECHAZADAS, PENDIENTES o TODOS. "

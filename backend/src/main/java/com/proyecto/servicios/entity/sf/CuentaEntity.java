@@ -72,12 +72,27 @@ public class CuentaEntity {
         }
     }
 
+    public void reactivar(Instant ahora) {
+        if (!activa) {
+            this.activa = true;
+            this.fechaActualizacion = ahora;
+        }
+    }
+
     public UUID getId() { return id; }
     public ClienteEntity getCliente() { return cliente; }
     public String getNumeroCuenta() { return numeroCuenta; }
     public BigDecimal getSaldo() { return saldo; }
     public BigDecimal getSaldoRetenido() { return saldoRetenido; }
     public BigDecimal getSaldoDisponible() { return saldo.subtract(saldoRetenido); }
+
+    public void abonar(BigDecimal importe, Instant ahora) {
+        if (!activa || importe == null || importe.signum() <= 0) {
+            throw new IllegalStateException("Abono invalido");
+        }
+        saldo = saldo.add(importe);
+        fechaActualizacion = ahora;
+    }
 
     public void retener(BigDecimal importe, Instant ahora) {
         if (!activa || importe == null || importe.signum() <= 0 || getSaldoDisponible().compareTo(importe) < 0) {

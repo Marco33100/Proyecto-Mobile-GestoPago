@@ -29,7 +29,7 @@ abstract final class InputFilters {
     'telefonoMovil' || 'telefonoAlternativo' || 'codigoPostal' => [_digits],
     'curp' || 'rfc' => [_idCode],
     'correo' => [_noSpaces],
-    'ingresoMensual' => [_money],
+    'ingresoMensual' || 'monto' => [_money],
     _ => const [],
   };
 }

@@ -1,6 +1,6 @@
 package com.proyecto.servicios.service.Impl;
 
-import com.proyecto.servicios.config.CuentaProperties;
+import com.proyecto.servicios.entity.sf.AsignacionSaldoEntity;
 import com.proyecto.servicios.entity.sf.ClienteEntity;
 import com.proyecto.servicios.entity.sf.CuentaEntity;
 import com.proyecto.servicios.exception.cliente.CuentaPersistenceException;
@@ -11,6 +11,7 @@ import com.proyecto.servicios.model.cliente.CuentaResponse;
 import com.proyecto.servicios.model.cliente.PaginaResponse;
 import com.proyecto.servicios.model.cliente.SaldoCuentaResponse;
 import com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest;
+import com.proyecto.servicios.model.cliente.AsignarSaldoRequest;
 import com.proyecto.servicios.exception.cliente.CuentaConflictException;
 import com.proyecto.servicios.model.auth.AuthenticatedUser;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,16 +23,19 @@ import static com.proyecto.servicios.support.CuentaDatos.normalizarNumeroCuenta;
 import com.proyecto.servicios.support.PaginacionDatos;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository;
 import com.proyecto.servicios.repositorys.sf.CuentaRepository;
 import com.proyecto.servicios.service.CuentaService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
@@ -42,16 +46,17 @@ import java.util.UUID;
 public class CuentaServiceImpl implements CuentaService {
 
     private static final String PREFIJO_CUENTA = "CTA-";
+    private static final String CLIENTE_INACTIVO = "Reactiva primero al cliente para poder reactivar su cuenta";
 
     private final CuentaRepository cuentaRepository;
-    private final CuentaProperties cuentaProperties;
+    private final AsignacionSaldoRepository asignacionRepository;
     private final ClienteResponseMapper responseMapper;
 
     @Autowired
-    public CuentaServiceImpl(CuentaRepository cuentaRepository, CuentaProperties cuentaProperties,
+    public CuentaServiceImpl(CuentaRepository cuentaRepository, AsignacionSaldoRepository asignacionRepository,
                              ClienteResponseMapper responseMapper) {
         this.cuentaRepository = cuentaRepository;
-        this.cuentaProperties = cuentaProperties;
+        this.asignacionRepository = asignacionRepository;
         this.responseMapper = responseMapper;
     }
 
@@ -79,27 +84,35 @@ public class CuentaServiceImpl implements CuentaService {
     @PreAuthorize("hasRole('EJECUTIVO')")
     @Transactional(transactionManager = "sfTransactionManager")
     public CuentaResponse desactivar(String numeroCuenta) {
-        return desactivarNormalizada(normalizarNumeroCuenta(numeroCuenta));
+        return cambiarEstado(normalizarNumeroCuenta(numeroCuenta), false);
     }
 
     // Ambos puntos de entrada tienen autorizacion y transaccion propias; no dependen de auto-invocacion AOP.
-    private CuentaResponse desactivarNormalizada(String numeroNormalizado) {
+    private CuentaResponse cambiarEstado(String numeroNormalizado, boolean activa) {
         try {
             CuentaEntity cuenta = cuentaRepository.findByNumeroCuentaForUpdate(numeroNormalizado);
             if (cuenta == null) {
                 throw new CuentaNoEncontradaException("No existe la cuenta solicitada");
             }
-            if (cuenta.isActiva()) {
-                cuenta.desactivar(Instant.now());
+            if (cuenta.isActiva() != activa) {
+                if (activa && !cuenta.getCliente().isActivo()) {
+                    throw new CuentaConflictException(CLIENTE_INACTIVO);
+                }
+                if (activa) cuenta.reactivar(Instant.now());
+                else cuenta.desactivar(Instant.now());
                 cuentaRepository.saveAndFlush(cuenta);
             }
-            // No modificar cliente, usuario, saldo ni sesiones al suspender una cuenta.
+            // No modificar cliente, usuario, saldo ni sesiones al cambiar el estado de una cuenta.
             return responseMapper.toCuentaResponse(cuenta);
         } catch (OptimisticLockingFailureException exception) {
             throw exception;
         } catch (DataAccessException exception) {
-            log.error("Error al desactivar cuenta: {}", exception.getClass().getSimpleName());
-            throw new CuentaPersistenceException("No fue posible desactivar la cuenta", exception);
+            // Trigger validar_cuenta_cliente_activo: el cliente se dio de baja durante esta operacion.
+            if (activa && exception instanceof DataIntegrityViolationException) {
+                throw new CuentaConflictException(CLIENTE_INACTIVO);
+            }
+            log.error("Error al cambiar el estado de la cuenta: {}", exception.getClass().getSimpleName());
+            throw new CuentaPersistenceException("No fue posible cambiar el estado de la cuenta", exception);
         }
     }
 
@@ -111,10 +124,55 @@ public class CuentaServiceImpl implements CuentaService {
         if (request == null || request.activa() == null) {
             throw new ClienteValidationException("El campo activa es obligatorio");
         }
-        if (request.activa()) {
-            throw new CuentaConflictException("La reactivacion de cuentas no esta permitida");
+        return cambiarEstado(numeroNormalizado, request.activa());
+    }
+
+    @Override
+    @PreAuthorize("hasRole('EJECUTIVO')")
+    @Transactional(transactionManager = "sfTransactionManager")
+    public CuentaResponse asignarSaldo(AsignarSaldoRequest request) {
+        String numeroNormalizado = normalizarNumeroCuenta(request.numeroCuenta());
+        UUID ejecutivoId = ejecutivoAutenticado();
+        try {
+            // El bloqueo de la cuenta tambien ordena los reenvios de la misma solicitud.
+            CuentaEntity cuenta = cuentaRepository.findByNumeroCuentaForUpdate(numeroNormalizado);
+            if (cuenta == null) {
+                throw new CuentaNoEncontradaException("No existe la cuenta solicitada");
+            }
+            AsignacionSaldoEntity previa = asignacionRepository.findById(request.solicitudId()).orElse(null);
+            if (previa != null) {
+                if (!previa.getCuentaId().equals(cuenta.getId()) || !previa.getEjecutivoId().equals(ejecutivoId)
+                        || previa.getMonto().compareTo(request.monto()) != 0) {
+                    throw new CuentaConflictException("La solicitud ya se uso para otra asignacion");
+                }
+                return responseMapper.toCuentaResponse(cuenta);
+            }
+            if (!cuenta.isActiva()) {
+                throw new CuentaConflictException("Reactiva la cuenta antes de asignarle saldo");
+            }
+            Instant ahora = Instant.now();
+            cuenta.abonar(request.monto(), ahora);
+            cuentaRepository.saveAndFlush(cuenta);
+            asignacionRepository.saveAndFlush(new AsignacionSaldoEntity(
+                    request.solicitudId(), cuenta.getId(), ejecutivoId, request.monto(), ahora));
+            return responseMapper.toCuentaResponse(cuenta);
+        } catch (OptimisticLockingFailureException exception) {
+            throw exception;
+        } catch (DataIntegrityViolationException exception) {
+            // Solicitud repetida a la vez en otra cuenta, o saldo fuera de numeric(19,2).
+            log.warn("Asignacion de saldo rechazada por la base: {}", exception.getMostSpecificCause().getClass().getSimpleName());
+            throw new CuentaConflictException("No fue posible asignar el saldo; revisa el monto e intenta otra vez");
+        } catch (DataAccessException exception) {
+            log.error("Error al asignar saldo: {}", exception.getClass().getSimpleName());
+            throw new CuentaPersistenceException("No fue posible asignar el saldo", exception);
         }
-        return desactivarNormalizada(numeroNormalizado);
+    }
+
+    private UUID ejecutivoAutenticado() {
+        if (!(autenticacionActual().getPrincipal() instanceof AuthenticatedUser user) || user.userId() == null) {
+            throw new AccessDeniedException("No tienes permisos para asignar saldo");
+        }
+        return user.userId();
     }
 
     @Override
@@ -212,7 +270,7 @@ public class CuentaServiceImpl implements CuentaService {
                     UUID.randomUUID(),
                     cliente,
                     generarNumeroCuenta(),
-                    cuentaProperties.getSaldoInicial(),
+                    BigDecimal.ZERO,
                     ahora
             );
             return cuentaRepository.saveAndFlush(cuenta);

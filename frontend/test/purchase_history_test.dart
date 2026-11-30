@@ -47,6 +47,13 @@ http.Response _page(List<Map<String, dynamic>> items, {required bool last}) =>
     );
 
 void main() {
+  test('los valores fijos del servidor se leen como texto normal', () {
+    expect(optionLabel('FEMENINO'), 'Femenino');
+    expect(optionLabel('NO_BINARIO'), 'No binario');
+    expect(optionLabel('UNION_LIBRE'), 'Unión libre');
+    expect(optionLabel(''), '');
+  });
+
   late List<Map<String, dynamic>> requests;
   var paid = 0;
 
@@ -194,6 +201,50 @@ void main() {
     await tester.pump();
     expect(find.text('9876-5432'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('envia el comprobante al correo y permite reintentar', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await pumpHistory(tester, (request) async {
+      switch (request.url.path) {
+        case '/api/pagos/historial':
+          return _page([_purchase('b', 'Recarga', '50')], last: true);
+        case '/api/pagos/comprobante':
+          return ++attempts == 1
+              ? http.Response(jsonEncode({'codigo': '02', 'mensaje': 'x'}), 503)
+              : http.Response(
+                  jsonEncode({
+                    'codigo': 1,
+                    'datos': {'correo': 'ana@example.com'},
+                  }),
+                  200,
+                );
+      }
+      return http.Response(
+        jsonEncode({
+          'codigo': '01',
+          'datos': {..._purchase('b', 'Recarga', '50'), 'estado': 'APLICADO'},
+        }),
+        200,
+      );
+    });
+    await tester.tap(find.text('Recarga'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Enviar a mi correo'));
+    await tester.tap(find.text('Enviar a mi correo'));
+    await tester.pumpAndSettle();
+    // Falla el correo, no el pago: el mensaje no habla de repetir pagos.
+    expect(find.textContaining('no está disponible'), findsOneWidget);
+    expect(find.textContaining('pago'), findsNothing);
+
+    await tester.ensureVisible(find.text('Enviar a mi correo'));
+    await tester.tap(find.text('Enviar a mi correo'));
+    await tester.pumpAndSettle();
+    expect(requests.last, {'path': '/api/pagos/comprobante', 'pagoId': 'b'});
+    expect(find.textContaining('enviado a ana@example.com'), findsOneWidget);
+    expect(find.textContaining('no está disponible'), findsNothing);
   });
 
   testWidgets('rechazados muestran su estado y su causa; el filtro se envia', (

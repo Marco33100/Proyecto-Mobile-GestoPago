@@ -1,6 +1,5 @@
 package com.proyecto.servicios.service;
 
-import com.proyecto.servicios.config.CuentaProperties;
 import com.proyecto.servicios.mapper.ClienteResponseMapper;
 import com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest;
 import com.proyecto.servicios.model.cliente.SaldoCuentaResponse;
@@ -39,7 +38,8 @@ class CuentaMethodSecurityTest {
             .withPropertyValues("app.database.enabled=true")
             .withUserConfiguration(SecurityConfig.class)
             .withBean(CuentaRepository.class, () -> repository)
-            .withBean(CuentaProperties.class, CuentaProperties::new)
+            .withBean(com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository.class,
+                    () -> mock(com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository.class))
             .withBean(ClienteResponseMapper.class, () -> org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
 
     @AfterEach void limpiar() { SecurityContextHolder.clearContext(); }
@@ -116,6 +116,7 @@ class CuentaMethodSecurityTest {
             for (Runnable call : List.<Runnable>of(() -> service.consultarActivas(0, 10),
                     () -> service.desactivar(NUMERO),
                     () -> service.actualizarEstado(NUMERO, new ActualizarEstadoCuentaRequest(false)),
+                    () -> service.asignarSaldo(null),
                     () -> service.crearPara(null))) {
                 assertThrows(AccessDeniedException.class, call::run);
             }
@@ -192,6 +193,7 @@ class CuentaMethodSecurityTest {
         return List.of(() -> service.consultarPorNumeroCuenta(NUMERO), () -> service.consultarSaldo(NUMERO),
                 () -> service.consultarPropias(0, 10), () -> service.consultarActivas(0, 10), () -> service.desactivar(NUMERO),
                 () -> service.actualizarEstado(NUMERO, new ActualizarEstadoCuentaRequest(false)),
+                () -> service.asignarSaldo(null),
                 () -> service.crearPara(null));
     }
 

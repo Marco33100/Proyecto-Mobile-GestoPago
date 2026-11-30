@@ -119,11 +119,32 @@ for (String body : List.of("", "null", "{}", "{\"cambios\":null}", "{\"numeroCue
     }
 
     @Test
-    void reactivarDevuelveConflictoDeNegocioNoErrorInterno() throws Exception {
+    void reactivarConClienteInactivoDevuelveConflictoDeNegocioNoErrorInterno() throws Exception {
         when(cuentas.actualizarEstado(NUMERO, new ActualizarEstadoCuentaRequest(true)))
-                .thenThrow(new CuentaConflictException("La reactivacion de cuentas no esta permitida"));
+                .thenThrow(new CuentaConflictException("Reactiva primero al cliente"));
         mvc.perform(parcheCuenta(NUMERO, "{\"activa\":true}"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("codigo").value(2));
+                .andExpect(status().isConflict()).andExpect(jsonPath("codigo").value(2))
+                .andExpect(jsonPath("mensaje").value("Reactiva primero al cliente"));
+    }
+
+    @Test
+    void asignarSaldoRechazaMontosInvalidosYCamposExtra() throws Exception {
+        for (String monto : List.of("0", "-5", "10.001", "\"abc\"", "null", "123456789012345678")) {
+            mvc.perform(asignarSaldo("{\"solicitudId\":\"" + UUID.randomUUID() + "\",\"numeroCuenta\":\"" + NUMERO
+                            + "\",\"monto\":" + monto + "}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("codigo").value(2));
+        }
+        mvc.perform(asignarSaldo("{\"numeroCuenta\":\"" + NUMERO + "\",\"monto\":10}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(asignarSaldo("{\"solicitudId\":\"" + UUID.randomUUID() + "\",\"numeroCuenta\":\"" + NUMERO
+                        + "\",\"monto\":10,\"ejecutivoId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(cuentas);
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder asignarSaldo(String body) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/cuentas/saldo/asignar")
+                .contentType("application/json").content(body);
     }
 
     @Test

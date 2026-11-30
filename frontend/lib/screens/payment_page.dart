@@ -13,6 +13,7 @@ import '../utils/money_format.dart';
 import '../widgets/paper_background.dart';
 import '../widgets/catalog_product_picker.dart';
 import '../widgets/responsive.dart';
+import '../widgets/send_receipt_button.dart';
 import '../widgets/status_message.dart';
 
 class PaymentPage extends StatefulWidget {
@@ -884,6 +885,10 @@ class _PaymentPageState extends State<PaymentPage> {
             label: const Text('Cancelar solicitud preparada'),
           ),
         ] else if (_terminal) ...[
+          if (state == 'APLICADO') ...[
+            const SizedBox(height: 16),
+            SendReceiptButton(api: _api, paymentId: payment['pagoId']),
+          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _busy ? null : () => _run(_finishPayment),

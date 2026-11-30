@@ -152,6 +152,38 @@ when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
     }
 
     @Test
+    void soloEjecutivoPuedeReactivar() throws Exception {
+        String numero = "CTA-0123456789ABCDEF0123";
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7))).andExpect(status().isUnauthorized());
+        mvc.perform(parcheCuenta(numero, "{\"activa\":true}")).andExpect(status().isUnauthorized());
+        when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7)).header("Authorization", "Bearer token"))
+                .andExpect(status().isForbidden());
+        mvc.perform(parcheCuenta(numero, "{\"activa\":true}").header("Authorization", "Bearer token"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(clientes, cuentas);
+        when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.EJECUTIVO);
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7)).header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
+        verify(clientes).reactivar(7L);
+    }
+
+    @Test
+    void soloEjecutivoPuedeAsignarSaldo() throws Exception {
+        var body = Map.<String, Object>of("solicitudId", UUID.randomUUID().toString(),
+                "numeroCuenta", "CTA-0123456789ABCDEF0123", "monto", "10.00");
+        mvc.perform(postJson("/api/cuentas/saldo/asignar", body)).andExpect(status().isUnauthorized());
+        when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
+        mvc.perform(postJson("/api/cuentas/saldo/asignar", body).header("Authorization", "Bearer token"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(cuentas);
+        when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.EJECUTIVO);
+        mvc.perform(postJson("/api/cuentas/saldo/asignar", body).header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
+        verify(cuentas).asignarSaldo(any());
+    }
+
+    @Test
     void cambiarNumeroPorElDeOtraCuentaValidaOEnviarUsuarioNoConcedeAcceso() throws Exception {
 when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
         for (String numero : List.of("CTA-0123456789ABCDEF0123", "CTA-FFFFFFFFFFFFFFFFFFFF")) {
@@ -213,7 +245,7 @@ when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
     void filtroJwtYServicioRealIgnoranIdentificadoresDePropietarioEnviadosPorCliente() throws Exception {
         when(sessions.rolVigente(any(), any())).thenReturn(RolUsuario.CLIENTE);
         CuentaRepository repository = mock(CuentaRepository.class);
-        var service = new CuentaServiceImpl(repository, new CuentaProperties(), org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
+        var service = new CuentaServiceImpl(repository, mock(com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository.class), org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
         MockMvc mvcReal = MockMvcBuilders.standaloneSetup(new CuentaController(service))
                 .setControllerAdvice(new ValidadorCampos(), new com.proyecto.servicios.controller.GlobalApiExceptionHandler())
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();

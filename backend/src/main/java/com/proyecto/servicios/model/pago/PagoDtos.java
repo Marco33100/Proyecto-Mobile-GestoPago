@@ -48,10 +48,11 @@ public final class PagoDtos {
             Instant venceEn, String idTransaccion, String autorizacion,
             String pin, String leyenda, String aviso, String telefono, String referencia,
             BigDecimal saldoReferencia, Instant consultaReferenciaEn, String reglaImporteReferencia,
-            boolean autorizacionDisponible
+            boolean autorizacionDisponible, Instant fecha
     ) {
         @Override public String toString() { return "PagoResponse[protegido]"; }
     }
+    public record ComprobanteEnviado(String correo) { }
     /** Compra exitosa (APLICADO) para el historial. El detalle completo se obtiene con /consulta. */
     public record CompraResponse(
             UUID pagoId, String concepto, BigDecimal monto, Instant fecha,

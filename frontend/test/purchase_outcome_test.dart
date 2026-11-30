@@ -109,6 +109,7 @@ void main() {
     expect(find.text('812345'), findsOneWidget);
     expect(find.text('556677'), findsOneWidget);
     expect(find.text('Conserva tu comprobante.'), findsOneWidget);
+    expect(find.text('Enviar a mi correo'), findsOneWidget);
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
     expect(find.text('Volver a mis servicios'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -122,6 +123,7 @@ void main() {
       () async => _result('02', _payment('RECHAZADO')),
     );
     await authorize(tester);
+    expect(find.text('Enviar a mi correo'), findsNothing);
 
     expect(find.text('Compra rechazada'), findsOneWidget);
     expect(find.byIcon(Icons.cancel_rounded), findsOneWidget);

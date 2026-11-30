@@ -16,7 +16,7 @@ public record ActualizarEstadoCuentaRequest(
         @NotNull(message = "El campo activa es obligatorio")
         @JsonDeserialize(using = BooleanEstrictoDeserializer.class)
         @Schema(example = "false", requiredMode = Schema.RequiredMode.REQUIRED,
-                description = "Boolean JSON obligatorio y no nulo. Solo se permite false; true devuelve 409.")
+                description = "Boolean JSON obligatorio y no nulo. true devuelve 409 si el cliente esta inactivo.")
         Boolean activa
 ) {
     @JsonAnySetter

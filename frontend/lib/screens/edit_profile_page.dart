@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../services/payment_api_service.dart';
 import '../services/profile_api_service.dart';
 import '../theme.dart';
+import '../utils/display_format.dart';
 import '../validation/cliente_validators.dart';
 import '../validation/input_filters.dart';
 import '../widgets/management_layout.dart';
@@ -197,10 +198,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       decoration: const InputDecoration(labelText: 'Estado civil'),
       items: [
         for (final status in _maritalStatuses)
-          DropdownMenuItem(
-            value: status,
-            child: Text(status.replaceAll('_', ' ')),
-          ),
+          DropdownMenuItem(value: status, child: Text(optionLabel(status))),
       ],
       validator: (value) => value == null ? 'Elige una opción' : null,
       onChanged: _saving

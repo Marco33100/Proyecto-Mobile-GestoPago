@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:gestopago_app/services/admin_api_service.dart';
 import 'package:gestopago_app/services/auth_api_service.dart';
 import 'package:gestopago_app/services/payment_api_service.dart';
 import 'package:gestopago_app/theme.dart';
+import 'package:gestopago_app/widgets/responsive.dart';
 
 LoginSession session({String role = 'EJECUTIVO'}) => LoginSession(
   accessToken: 'test-token',
@@ -327,9 +329,179 @@ void main() {
         return ok({'activa': false});
       });
       addTearDown(client.close);
-      await api(client).deactivateAccount('CTA-TEST');
+      await api(client).setAccountActive('CTA-TEST', false);
     },
   );
+
+  Future<void> openDetail(
+    WidgetTester tester,
+    http.Client client,
+    bool active, {
+    bool accountActive = false,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: gestopagoTheme(),
+      home: ClientDetailPage(
+        client: {
+          'id': 7,
+          'nombre': 'Ana',
+          'activo': active,
+          'cuentas': [
+            {'numeroCuenta': 'CTA-TEST', 'activa': accountActive},
+          ],
+        },
+        api: api(client),
+        authApi: AuthApiService(client),
+      ),
+    ),
+  );
+
+  testWidgets('cliente inactivo solo ofrece reactivar al cliente', (
+    tester,
+  ) async {
+    http.Request? sent;
+    final client = MockClient((request) async {
+      sent = request;
+      return ok({'id': 7, 'activo': true});
+    });
+    addTearDown(client.close);
+    await openDetail(tester, client, false);
+    expect(find.text('Reactivar cuenta'), findsNothing);
+    await tapVisible(tester, find.text('Reactivar cliente'));
+    expect(sent, isNull);
+    await tapVisible(tester, find.text('Confirmar'));
+    expect(sent!.method, 'POST');
+    expect(sent!.url.path, '/api/clientes/reactivar');
+    expect(jsonDecode(sent!.body), {'id': 7});
+  });
+
+  testWidgets('un error se trae a la vista aunque el botón esté al final', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'codigo': 2, 'mensaje': 'Conflicto de prueba'}),
+        409,
+      ),
+    );
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    await tapVisible(tester, find.text('Desactivar cliente y cuentas'));
+    await tapVisible(tester, find.text('Confirmar'));
+    expect(
+      tester.getCenter(find.text('Conflicto de prueba')).dy,
+      inInclusiveRange(0, 844),
+    );
+  });
+
+  testWidgets('asignar saldo confirma el monto y reintenta sin duplicar', (
+    tester,
+  ) async {
+    final sent = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/cuentas/saldo/asignar');
+      sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return sent.length == 1 ? http.Response('{}', 503) : ok({'activa': true});
+    });
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+
+    Future<void> assign(String amount) async {
+      await tapVisible(tester, find.text('Asignar saldo'));
+      await tester.enterText(
+        find.byKey(const ValueKey('assign-amount')),
+        amount,
+      );
+      await tapVisible(tester, find.text('Continuar'));
+    }
+
+    await assign('0');
+    expect(
+      find.text('Escribe un monto mayor que cero, por ejemplo 150.50'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('Volver'));
+
+    await assign('150.5');
+    expect(find.textContaining(r'$150.50 MXN'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tapVisible(tester, find.text('Confirmar'));
+    await assign('150.50');
+    await tapVisible(tester, find.text('Confirmar'));
+
+    expect(sent, hasLength(2));
+    expect(sent[0]['numeroCuenta'], 'CTA-TEST');
+    expect(sent[0]['monto'], '150.5');
+    expect(sent[1]['solicitudId'], sent[0]['solicitudId']);
+  });
+
+  testWidgets('no se puede salir mientras se envía el saldo', (tester) async {
+    final response = Completer<http.Response>();
+    final client = MockClient((_) => response.future);
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    // Con una ruta debajo, como al abrir la ficha desde el listado.
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              tester.widget<ClientDetailPage>(find.byType(ClientDetailPage)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Asignar saldo'));
+    await tester.enterText(find.byKey(const ValueKey('assign-amount')), '10');
+    await tapVisible(tester, find.text('Continuar'));
+    await tester.tap(find.text('Confirmar'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await navigator.maybePop();
+    await tester.pump(const Duration(seconds: 1));
+    expect(navigator.canPop(), isTrue);
+    response.complete(ok({'activa': true}));
+    await tester.pumpAndSettle();
+    expect(navigator.canPop(), isFalse);
+    expect(find.textContaining('Saldo asignado'), findsOneWidget);
+  });
+
+  testWidgets('el diálogo de saldo cabe con teclado en teléfono chico', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = MockClient((_) async => ok({}));
+    addTearDown(client.close);
+    await openDetail(tester, client, true, accountActive: true);
+    await tapVisible(tester, find.text('Asignar saldo'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cuenta inactiva de cliente activo se puede reactivar', (
+    tester,
+  ) async {
+    http.Request? sent;
+    final client = MockClient((request) async {
+      sent = request;
+      return ok({'activa': true});
+    });
+    addTearDown(client.close);
+    await openDetail(tester, client, true);
+    await tapVisible(tester, find.text('Reactivar cuenta'));
+    await tapVisible(tester, find.text('Confirmar'));
+    expect(sent!.method, 'PATCH');
+    expect(jsonDecode(sent!.body), {
+      'numeroCuenta': 'CTA-TEST',
+      'cambios': {'activa': true},
+    });
+  });
 
   testWidgets('usuarios pagina conservando los filtros aplicados', (
     tester,
@@ -379,6 +551,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No hay pagos en revisión.'), findsOneWidget);
+    // Con una sola página no se muestra el paginado.
+    expect(find.byType(PaginationBar), findsNothing);
     expect(find.text('Registrar propuesta'), findsNothing);
   });
 

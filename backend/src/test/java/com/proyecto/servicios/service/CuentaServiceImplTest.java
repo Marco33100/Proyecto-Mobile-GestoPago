@@ -1,6 +1,5 @@
 package com.proyecto.servicios.service;
 
-import com.proyecto.servicios.config.CuentaProperties;
 import com.proyecto.servicios.entity.sf.ClienteEntity;
 import com.proyecto.servicios.entity.sf.CuentaEntity;
 import com.proyecto.servicios.exception.cliente.CuentaPersistenceException;
@@ -41,6 +40,9 @@ class CuentaServiceImplTest {
     private CuentaRepository cuentaRepository;
 
     @Mock
+    private com.proyecto.servicios.repositorys.sf.AsignacionSaldoRepository asignacionRepository;
+
+    @Mock
     private ClienteEntity cliente;
 
     private CuentaServiceImpl cuentaService;
@@ -50,9 +52,7 @@ class CuentaServiceImplTest {
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
                         "ejecutivo", null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EJECUTIVO"))));
-        CuentaProperties properties = new CuentaProperties();
-        properties.setSaldoInicial(new BigDecimal("100.00"));
-        cuentaService = new CuentaServiceImpl(cuentaRepository, properties,
+        cuentaService = new CuentaServiceImpl(cuentaRepository, asignacionRepository,
                 org.mapstruct.factory.Mappers.getMapper(ClienteResponseMapper.class));
     }
 
@@ -62,7 +62,7 @@ class CuentaServiceImplTest {
     }
 
     @Test
-    void debeCrearUnaCuentaActivaConElSaldoConfigurado() {
+    void debeCrearUnaCuentaActivaConSaldoCero() {
         when(cliente.isActivo()).thenReturn(true);
         when(cuentaRepository.saveAndFlush(any(CuentaEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -70,7 +70,7 @@ class CuentaServiceImplTest {
         CuentaEntity cuenta = cuentaService.crearPara(cliente);
 
         assertSame(cliente, cuenta.getCliente());
-        assertEquals(new BigDecimal("100.00"), cuenta.getSaldo());
+        assertEquals(BigDecimal.ZERO, cuenta.getSaldo());
         assertTrue(cuenta.isActiva());
         assertTrue(cuenta.getNumeroCuenta().matches("CTA-[0-9A-F]{20}"));
     }
@@ -198,12 +198,94 @@ class CuentaServiceImplTest {
     }
 
     @Test
-    void noSePermiteReactivarONoEnviarEstado() {
-        String numero = "CTA-0123456789ABCDEF0123";
+    void reactivarConservaSaldoYRepetirloNoReescribe() {
+        when(cliente.isActivo()).thenReturn(true);
+        CuentaEntity cuenta = cuentaInactiva();
         var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
-        var estadoAusente = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(null);
+        var response = cuentaService.actualizarEstado(cuenta.getNumeroCuenta(), activar);
+        assertTrue(response.activa());
+        assertEquals(new BigDecimal("100.00"), response.saldo());
+        cuentaService.actualizarEstado(cuenta.getNumeroCuenta(), activar);
+        verify(cuentaRepository).saveAndFlush(cuenta);
+    }
+
+    @Test
+    void noReactivaLaCuentaDeUnClienteInactivo() {
+        CuentaEntity cuenta = cuentaInactiva();
+        String numero = cuenta.getNumeroCuenta();
+        var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
         assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
                 () -> cuentaService.actualizarEstado(numero, activar));
+        assertEquals(false, cuenta.isActiva());
+        verify(cuentaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void bajaSimultaneaDelClienteDevuelveConflicto() {
+        when(cliente.isActivo()).thenReturn(true);
+        CuentaEntity cuenta = cuentaInactiva();
+        when(cuentaRepository.saveAndFlush(cuenta))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("trigger"));
+        String numero = cuenta.getNumeroCuenta();
+        var activar = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(true);
+        assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
+                () -> cuentaService.actualizarEstado(numero, activar));
+    }
+
+    @Test
+    void noAsignaSaldoACuentaInactivaNiInexistente() {
+        autenticarEjecutivo(UUID.randomUUID());
+        var inactiva = asignacion(UUID.randomUUID(), cuentaInactiva().getNumeroCuenta(), "10.00");
+        assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
+                () -> cuentaService.asignarSaldo(inactiva));
+        var inexistente = asignacion(UUID.randomUUID(), "CTA-FFFFFFFFFFFFFFFFFFFF", "10.00");
+        assertThrows(CuentaNoEncontradaException.class, () -> cuentaService.asignarSaldo(inexistente));
+        verify(cuentaRepository, never()).saveAndFlush(any());
+        verify(asignacionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void reutilizarLaSolicitudConOtroMontoDevuelveConflicto() {
+        UUID ejecutivo = UUID.randomUUID();
+        autenticarEjecutivo(ejecutivo);
+        CuentaEntity cuenta = new CuentaEntity(UUID.randomUUID(), cliente,
+                "CTA-0123456789ABCDEF0123", BigDecimal.ZERO, Instant.now());
+        when(cuentaRepository.findByNumeroCuentaForUpdate(cuenta.getNumeroCuenta())).thenReturn(cuenta);
+        UUID solicitud = UUID.randomUUID();
+        when(asignacionRepository.findById(solicitud)).thenReturn(java.util.Optional.of(
+                new com.proyecto.servicios.entity.sf.AsignacionSaldoEntity(solicitud, cuenta.getId(), ejecutivo,
+                        new BigDecimal("10.00"), Instant.now())));
+        var otroMonto = asignacion(solicitud, cuenta.getNumeroCuenta(), "20.00");
+        assertThrows(com.proyecto.servicios.exception.cliente.CuentaConflictException.class,
+                () -> cuentaService.asignarSaldo(otroMonto));
+        cuentaService.asignarSaldo(asignacion(solicitud, cuenta.getNumeroCuenta(), "10"));
+        assertEquals(BigDecimal.ZERO, cuenta.getSaldo());
+        verify(cuentaRepository, never()).saveAndFlush(any());
+    }
+
+    private com.proyecto.servicios.model.cliente.AsignarSaldoRequest asignacion(UUID id, String numero, String monto) {
+        return new com.proyecto.servicios.model.cliente.AsignarSaldoRequest(id, numero, new BigDecimal(monto));
+    }
+
+    private void autenticarEjecutivo(UUID id) {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                        new com.proyecto.servicios.model.auth.AuthenticatedUser(id, UUID.randomUUID(), "e@example.com", "e"),
+                        null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EJECUTIVO"))));
+    }
+
+    private CuentaEntity cuentaInactiva() {
+        CuentaEntity cuenta = new CuentaEntity(UUID.randomUUID(), cliente,
+                "CTA-0123456789ABCDEF0123", new BigDecimal("100.00"), Instant.now());
+        cuenta.desactivar(Instant.now());
+        when(cuentaRepository.findByNumeroCuentaForUpdate(cuenta.getNumeroCuenta())).thenReturn(cuenta);
+        return cuenta;
+    }
+
+    @Test
+    void noSePermiteOmitirElEstado() {
+        String numero = "CTA-0123456789ABCDEF0123";
+        var estadoAusente = new com.proyecto.servicios.model.cliente.ActualizarEstadoCuentaRequest(null);
         assertThrows(ClienteValidationException.class, () -> cuentaService.actualizarEstado(numero, null));
         assertThrows(ClienteValidationException.class, () -> cuentaService.actualizarEstado(numero, estadoAusente));
         verifyNoInteractions(cuentaRepository);

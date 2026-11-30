@@ -8,6 +8,9 @@ class AdminPageResult {
   final bool last;
   final int total;
 
+  /// Con una sola página no hace falta paginar.
+  bool get paged => page > 0 || !last;
+
   factory AdminPageResult.fromJson(Map<String, dynamic> json, int page) {
     final content = json['contenido'];
     return AdminPageResult(
@@ -65,12 +68,31 @@ class AdminApiService {
     return api.update('/api/clientes', {'id': id}, method: 'DELETE');
   }
 
-  Future<Map<String, dynamic>> deactivateAccount(String account) {
+  Future<Map<String, dynamic>> reactivateClient(int id) {
+    _requireExecutive();
+    return api.request('/api/clientes/reactivar', {'id': id});
+  }
+
+  Future<Map<String, dynamic>> setAccountActive(String account, bool active) {
     _requireExecutive();
     return api.update('/api/cuentas', {
       'numeroCuenta': account,
-      'cambios': {'activa': false},
+      'cambios': {'activa': active},
     }, method: 'PATCH');
+  }
+
+  /// [requestId] se conserva al reintentar: el servidor no suma dos veces.
+  Future<Map<String, dynamic>> assignBalance(
+    String requestId,
+    String account,
+    String amount,
+  ) {
+    _requireExecutive();
+    return api.request('/api/cuentas/saldo/asignar', {
+      'solicitudId': requestId,
+      'numeroCuenta': account,
+      'monto': amount,
+    });
   }
 
   Future<Map<String, dynamic>> proposal(String id) {

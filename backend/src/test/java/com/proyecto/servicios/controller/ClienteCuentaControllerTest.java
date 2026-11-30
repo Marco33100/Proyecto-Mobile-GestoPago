@@ -150,6 +150,8 @@ mvc.perform(put("/api/clientes").contentType("application/json")
         mvc.perform(json(org.springframework.http.HttpMethod.DELETE, "/api/clientes", Map.of("id", 7)))
                 .andExpect(status().isOk());
         verify(clientes).desactivar(7L);
+        mvc.perform(postJson("/api/clientes/reactivar", Map.of("id", 7))).andExpect(status().isOk());
+        verify(clientes).reactivar(7L);
     }
 
     @Test
