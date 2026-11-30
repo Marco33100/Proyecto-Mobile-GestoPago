@@ -201,10 +201,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget, reason: 'sigue vigente');
 
+      // Con una pantalla y un modal abiertos encima, el login no debe quedar tapado.
+      final home = tester.element(find.byType(HomePage));
+      unawaited(
+        Navigator.of(home).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Pantalla encima')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      unawaited(
+        showDialog<void>(
+          context: home,
+          builder: (_) => const AlertDialog(content: Text('Modal encima')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Modal encima'), findsOneWidget);
+
       replaced = true;
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
+      expect(find.text('Pantalla encima'), findsNothing);
+      expect(find.text('Modal encima'), findsNothing);
       expect(store.session, isNull);
       expect(
         find.text(

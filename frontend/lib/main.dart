@@ -64,7 +64,9 @@ class SessionGate extends StatefulWidget {
     super.key,
     required this.authApi,
     this.sessionStore,
-    this.sessionCheckInterval = const Duration(seconds: 30),
+    // shortcut: pregunta cada 3 s por pantalla abierta; pasar a avisos del
+    // servidor (SSE) si hay muchos usuarios a la vez.
+    this.sessionCheckInterval = const Duration(seconds: 3),
   });
 
   final AuthApiService authApi;
@@ -112,6 +114,10 @@ class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
     _sessionTimer = session == null
         ? null
         : Timer.periodic(widget.sessionCheckInterval, (_) => _checkSession());
+    // Las pantallas y modales abiertos encima taparían el login.
+    if (session == null) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   /// Si otro dispositivo tomó la sesión (o expiró), vuelve al login y avisa.
