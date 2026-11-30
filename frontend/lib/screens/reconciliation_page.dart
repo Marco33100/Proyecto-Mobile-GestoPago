@@ -328,6 +328,7 @@ class _ProposalCreatePageState extends State<ProposalCreatePage> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _result,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Resultado confirmado',
               ),

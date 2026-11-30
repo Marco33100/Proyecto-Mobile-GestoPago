@@ -73,11 +73,7 @@ class ManagementLayout extends StatelessWidget {
                       ),
                     ),
                   if (error != null) ...[
-                    StatusMessage(
-                      message: error!,
-                      icon: Icons.error_outline_rounded,
-                      tone: StatusTone.error,
-                    ),
+                    _ErrorNotice(error!),
                     const SizedBox(height: 16),
                   ],
                   ...children,
@@ -88,6 +84,47 @@ class ManagementLayout extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// Error al inicio del contenido; al aparecer se trae a la vista, porque el
+/// botón que falló puede estar al final de la página.
+class _ErrorNotice extends StatefulWidget {
+  const _ErrorNotice(this.message);
+  final String message;
+
+  @override
+  State<_ErrorNotice> createState() => _ErrorNoticeState();
+}
+
+class _ErrorNoticeState extends State<_ErrorNotice> {
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(_ErrorNotice oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message != widget.message) _reveal();
+  }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      duration: AppMotion.of(context, AppMotion.page),
+      curve: AppMotion.curve,
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) => StatusMessage(
+    message: widget.message,
+    icon: Icons.error_outline_rounded,
+    tone: StatusTone.error,
   );
 }
 
