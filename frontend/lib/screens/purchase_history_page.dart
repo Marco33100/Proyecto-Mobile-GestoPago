@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../models/catalog.dart';
 import '../services/payment_api_service.dart';
 import '../theme.dart';
 import '../utils/display_format.dart';
 import '../utils/money_format.dart';
 import '../widgets/management_layout.dart';
-import '../widgets/send_receipt_button.dart';
+import '../widgets/payment_ticket.dart';
 import '../widgets/status_message.dart';
 import '../widgets/surfaces.dart';
 
@@ -252,8 +251,6 @@ class MovementStatus {
   final Color background;
   final Color foreground;
 
-  bool get successful => label == 'Exitosa';
-
   static const _success = MovementStatus._(
     'Exitosa',
     'Compra exitosa',
@@ -303,7 +300,6 @@ class PurchaseDetailPage extends StatefulWidget {
 class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   Map<String, dynamic>? _detail;
   bool _loading = true;
-  bool _revealPin = false;
   String? _error;
 
   @override
@@ -313,6 +309,10 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final detail = await widget.api.request('/api/pagos/consulta', {
         'pagoId': widget.purchase['pagoId'],
@@ -329,102 +329,32 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   Widget build(BuildContext context) {
     // Mientras llega el detalle se muestra lo que ya trae el historial.
     final data = {...widget.purchase, ...?_detail};
-    final theme = Theme.of(context);
-    final status = MovementStatus.of(data['estado']);
-    final notice = textOf(data['aviso']);
+    final pending = const {
+      'ENVIADO',
+      'PENDIENTE',
+      'REVISION',
+    }.contains(data['estado']);
     return ManagementLayout(
       title: 'Detalle del movimiento',
       busy: _loading,
       error: _error,
       children: [
-        ManagementCard(
-          children: [
-            Row(
-              children: [
-                IconBadge(
-                  icon: status.icon,
-                  background: status.background,
-                  foreground: status.foreground,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(status.title, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.lg),
-            Text(
-              MoneyFormat.mxn(data['monto']),
-              style: theme.textTheme.headlineMedium,
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(data['concepto']?.toString() ?? 'Compra'),
-          ],
-        ),
-        // La causa (p. ej. el sistema de cobros no respondió) la da el servidor.
-        if (!status.successful && notice.isNotEmpty)
-          StatusMessage(
-            message: notice,
-            icon: status.icon,
-            tone: StatusTone.neutral,
+        PaymentTicket(payment: data),
+        if (pending) ...[
+          const SizedBox(height: AppSpace.lg),
+          const StatusMessage(
+            icon: Icons.schedule_rounded,
+            message:
+                'No inicies otro pago todavía. Puedes consultar nuevamente cuando el proveedor confirme el resultado.',
           ),
-        ManagementCard(
-          children: [
-            _row(
-              'Fecha y hora',
-              formatDateTime(widget.purchase['fecha']) ?? 'Fecha no disponible',
-            ),
-            _row('Transacción', data['idTransaccion']),
-            _row('Autorización', data['autorizacion']),
-            _row('Cuenta', maskAccount(data['numeroCuenta'])),
-            _row('Referencia', data['referencia']),
-            _row('Teléfono', data['telefono']),
-            _row('Folio interno', data['upc']),
-            _pinRow(data['pin']),
-            _row('Instrucciones', data['leyenda']),
-          ],
-        ),
-        if (_detail?['estado'] == 'APLICADO')
-          SendReceiptButton(api: widget.api, paymentId: data['pagoId']),
-      ],
-    );
-  }
-
-  /// El PIN es canjeable: oculto hasta que el cliente lo pide, como en el pago.
-  Widget _pinRow(Object? value) {
-    final pin = textOf(value);
-    if (pin.isEmpty) return const SizedBox.shrink();
-    return Row(
-      children: [
-        Expanded(child: _row('PIN', _revealPin ? pin : 'Oculto por seguridad')),
-        IconButton(
-          tooltip: _revealPin ? 'Ocultar PIN' : 'Mostrar PIN',
-          onPressed: () => setState(() => _revealPin = !_revealPin),
-          icon: Icon(
-            _revealPin
-                ? Icons.visibility_off_outlined
-                : Icons.visibility_outlined,
+          const SizedBox(height: AppSpace.md),
+          OutlinedButton.icon(
+            onPressed: _loading ? null : _load,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Consultar estado'),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _row(String label, Object? value) {
-    final text = textOf(value);
-    if (text.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Text(label, style: const TextStyle(color: mutedInk)),
-          ),
-          Expanded(child: SelectableText(text)),
         ],
-      ),
+      ],
     );
   }
 }

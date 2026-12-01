@@ -44,6 +44,7 @@ class PagoFlowPersistenceTest {
     private PagoProperties properties;
     private UUID actor;
     private UUID cuentaId;
+    private final List<com.proyecto.servicios.model.pago.PagoCerradoEvent> cierres = new ArrayList<>();
     private final String secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
     private TotpCodes totpCodes;
     private TotpSecrets totpSecrets;
@@ -60,6 +61,9 @@ class PagoFlowPersistenceTest {
         factory = configuracion.buildSessionFactory();
         manager = new JpaTransactionManager(factory); tx = new TransactionTemplate(manager);
         var repositories = new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(factory));
+        repositories.addRepositoryProxyPostProcessor(
+                new org.springframework.data.repository.core.support.EventPublishingRepositoryProxyPostProcessor(
+                        evento -> cierres.add((com.proyecto.servicios.model.pago.PagoCerradoEvent) evento)));
         pagos = repositories.getRepository(PagoRepository.class); cuentas = repositories.getRepository(CuentaRepository.class);
         usuarios = repositories.getRepository(UserRepository.class); claves = repositories.getRepository(SegundoFactorRepository.class);
         productos = repositories.getRepository(ProductRepository.class); evidencias = repositories.getRepository(PagoEvidenciaRepository.class);
@@ -174,13 +178,13 @@ class PagoFlowPersistenceTest {
                 com.proyecto.servicios.model.pago.HistorialRequest.Filtro.RECHAZADAS.estados()).contenido())
                 .extracting(CompraResponse::estado).containsExactly("RECHAZADO");
     }
-    @Test void comprobanteSinLeyendaUsaLaDelProductoYLaDeLaVentaTienePrioridad() {
+    @Test void sinLeyendaPropiaUsaLaDelProductoYLaDeLaVentaTienePrioridad() {
         tx.executeWithoutResult(status -> {
             var producto = productos.findById(1).orElseThrow();
             producto.setLegend("Soporte del producto"); productos.saveAndFlush(producto);
         });
         var sinLeyenda = ledger.preparar(request("20", "REF-A"), actor).pago();
-        assertThat(sinLeyenda.leyenda()).isNull();
+        assertThat(sinLeyenda.leyenda()).as("desde que se prepara").isEqualTo("Soporte del producto");
         ledger.autorizar(codigoPara(sinLeyenda), actor);
         ledger.registrarResultadoEnvio(sinLeyenda.pagoId(), aplicadoCon("1001", "20"));
         assertThat(ledger.consultar(sinLeyenda.pagoId(), actor).leyenda()).isEqualTo("Soporte del producto");
@@ -201,12 +205,15 @@ class PagoFlowPersistenceTest {
         ledger.registrarResultadoEnvio(pago.pagoId(), PagoGateway.Respuesta.incierta()); saldo("100", "20");
         assertThat(confirmar(pago.pagoId(), aplicado("06", null)).estado()).isEqualTo("APLICADO");
         saldo("80", "0"); confirmar(pago.pagoId(), aplicado("06", null)); saldo("80", "0");
+        assertThat(cierres).containsExactly(new com.proyecto.servicios.model.pago.PagoCerradoEvent(pago.pagoId(), actor));
     }
     @Test void confirmacionNoAplicadaLiberaYFallaDeConfirmacionNoLibera() {
         var pago = ledger.preparar(request("20"), actor).pago(); ledger.autorizar(codigoPara(pago), actor);
         confirmar(pago.pagoId(), PagoGateway.Respuesta.noEnviada()); saldo("100", "20");
+        assertThat(cierres).as("sin resultado no hay aviso").isEmpty();
         confirmar(pago.pagoId(), new PagoGateway.Respuesta(PagoGateway.Estado.RECHAZADO, "70", null, null, null, null, null, null, ""));
         saldo("100", "0");
+        assertThat(cierres).containsExactly(new com.proyecto.servicios.model.pago.PagoCerradoEvent(pago.pagoId(), actor));
     }
     @Test void mismaSolicitudNoCambiaUpcNiCargaYNoAdmiteOtroImporte() {
         var request = request("20"); var a = ledger.preparar(request, actor); var b = ledger.preparar(request, actor);

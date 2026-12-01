@@ -203,48 +203,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('envia el comprobante al correo y permite reintentar', (
+  testWidgets('un pendiente muestra todo el ticket y se puede consultar', (
     tester,
   ) async {
-    var attempts = 0;
+    var state = 'PENDIENTE';
     await pumpHistory(tester, (request) async {
-      switch (request.url.path) {
-        case '/api/pagos/historial':
-          return _page([_purchase('b', 'Recarga', '50')], last: true);
-        case '/api/pagos/comprobante':
-          return ++attempts == 1
-              ? http.Response(jsonEncode({'codigo': '02', 'mensaje': 'x'}), 503)
-              : http.Response(
-                  jsonEncode({
-                    'codigo': 1,
-                    'datos': {'correo': 'ana@example.com'},
-                  }),
-                  200,
-                );
+      final purchase = {
+        ..._purchase('p', 'Recibo de luz', '120'),
+        'estado': state,
+        'idTransaccion': null,
+        'autorizacion': null,
+      };
+      if (request.url.path == '/api/pagos/historial') {
+        return _page([purchase], last: true);
       }
       return http.Response(
         jsonEncode({
-          'codigo': '01',
-          'datos': {..._purchase('b', 'Recarga', '50'), 'estado': 'APLICADO'},
+          'codigo': '02',
+          'datos': {
+            ...purchase,
+            'comisionCliente': 0,
+            'referencia': 'REF-1',
+            'saldoReferencia': 120,
+            'upc': 'ABC123XYZ0',
+            'leyenda': 'Soporte 800 000 0000',
+            'aviso': 'Aun no se confirma el resultado.',
+          },
         }),
         200,
       );
     });
-    await tester.tap(find.text('Recarga'));
+    await tester.tap(find.text('Recibo de luz'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Enviar a mi correo'));
-    await tester.tap(find.text('Enviar a mi correo'));
-    await tester.pumpAndSettle();
-    // Falla el correo, no el pago: el mensaje no habla de repetir pagos.
-    expect(find.textContaining('no está disponible'), findsOneWidget);
-    expect(find.textContaining('pago'), findsNothing);
+    for (final text in [
+      'Compra pendiente',
+      'Aun no se confirma el resultado.',
+      'Servicio',
+      'Importe',
+      'Comisión',
+      'Total',
+      'Referencia',
+      'Saldo informado del servicio',
+      'Fecha y hora',
+      'Autorización',
+      'Pendiente',
+      'UPC',
+      'ABC123XYZ0',
+      'Leyenda',
+      'Soporte 800 000 0000',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.textContaining('No inicies otro pago'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Enviar a mi correo'));
-    await tester.tap(find.text('Enviar a mi correo'));
+    state = 'RECHAZADO';
+    await tester.ensureVisible(find.text('Consultar estado'));
+    await tester.tap(find.text('Consultar estado'));
     await tester.pumpAndSettle();
-    expect(requests.last, {'path': '/api/pagos/comprobante', 'pagoId': 'b'});
-    expect(find.textContaining('enviado a ana@example.com'), findsOneWidget);
-    expect(find.textContaining('no está disponible'), findsNothing);
+    expect(find.text('Compra rechazada'), findsOneWidget);
+    expect(find.text('Sin autorización'), findsOneWidget);
+    expect(find.text('Consultar estado'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('rechazados muestran su estado y su causa; el filtro se envia', (

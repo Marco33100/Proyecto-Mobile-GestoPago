@@ -19,8 +19,6 @@ public class PagoExceptionHandler {
      */
     private static final java.util.Map<String, String> MOTIVOS = java.util.Map.ofEntries(
             java.util.Map.entry("Saldo disponible insuficiente", "Saldo disponible insuficiente para realizar el pago."),
-            java.util.Map.entry("El comprobante solo se envia para compras exitosas",
-                    "El comprobante solo se envia para compras exitosas."),
             java.util.Map.entry("La cuenta esta inactiva", "La cuenta no esta activa para realizar pagos."),
             java.util.Map.entry("Activa el segundo factor antes de pagar", "Activa el segundo factor antes de realizar el pago."),
             java.util.Map.entry("Ya existe una operacion equivalente sin resolver; consulta su estado",

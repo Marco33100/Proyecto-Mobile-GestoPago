@@ -43,7 +43,6 @@ Todos reciben POST, JSON mediante DTO validado y Bearer de la sesión existente.
 | /autorizar | pagoId, codigo | Consume TOTP, reserva saldo y hace un unico intento sendTx |
 | /consulta | pagoId | Consulta propia sin reenviar el pago |
 | /cancelar | pagoId | Expira solo PREPARADO; no cancela una operación ya enviada |
-| /comprobante | pagoId | Envía el comprobante de una compra propia APLICADO al correo de la sesión, con PIN y leyenda. GenericResponse con `datos` = `{correo}`; 409 si no es exitosa, 429 con más de 5 envíos en 5 minutos, 503 si el correo no está disponible. No cambia el pago. |
 | /historial | pagina (desde 0), tamanio (1-100, por defecto 20) | Compras exitosas propias (solo APLICADO), de la más reciente a la más antigua. GenericResponse: `codigo` 1 con `datos` = `{contenido, pagina, tamanio, totalElementos, totalPaginas, ultima}`; `codigo` 0 sin compras. Cada compra trae pagoId, concepto, monto, fecha (envío), idTransaccion, autorizacion y numeroCuenta; el detalle completo (PIN, leyenda, referencia) se pide a /consulta. No depende de que el proveedor esté habilitado. |
 
 Ejemplo de preparación de un servicio (usar identificadores reales del catálogo):
@@ -108,6 +107,8 @@ La reserva temporal de confirmación dura 120 segundos y tiene un UUID persistid
 Ante una confirmación incierta, el worker registra el resultado desconocido y programa exclusivamente otra consulta: con la configuración inicial, espera 1, 2, 4, 8 y hasta 15 minutos. La espera queda en PostgreSQL, no depende de memoria ni de que sobreviva el proceso. No prolonga la ventana de 24 horas; al vencerla se conserva la retención y se registra `VENTANA_CONFIRMACION_VENCIDA`. Otros motivos internos son `ENVIO_SIN_CIERRE`, `RESPUESTA_INCONSISTENTE` y `DUPLICADO_NO_CONCILIADO`. Cambiar la configuración técnica de espera no habilita reenvíos de ventas.
 
 Si Gestopago respondió pero falla el guardado local, la reserva y el estado ENVIADO previamente confirmados permanecen. La recuperación consulta al proveedor; no vuelve a ejecutar sendTx. Si falla la liquidación local, la transacción revierte conjuntamente saldo, retención, estado y evidencia. El trabajador vuelve a consultar después de expirar su reserva de trabajo. Una excepción de una operación no impide revisar el resto del lote.
+
+**Ticket por correo**: cuando un pago queda APLICADO o RECHAZADO (al enviarse, al confirmarse o por conciliación) se manda una vez al correo del cliente, después del commit y sin afectar el pago. Incluye UPC, autorización, leyenda y, si fue exitoso, el PIN. Si Brevo falla, ese correo no se reintenta.
 
 **Conciliación con doble control**: los pagos en REVISION conservan la retención mientras no exista un resultado definitivo verificable. Un ejecutivo expresamente habilitado registra una propuesta y la evidencia del proveedor; otro ejecutivo habilitado revisa y aprueba. La propuesta por sí sola no modifica el saldo, y la aprobación, la resolución de la retención y la auditoría ocurren en una transacción. Una tarjeta aplicada sin PIN se informa como aplicada con comprobante pendiente; no comprarla otra vez.
 

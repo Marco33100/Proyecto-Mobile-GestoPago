@@ -1,16 +1,18 @@
 package com.proyecto.servicios.entity.sf;
 
+import com.proyecto.servicios.model.pago.PagoCerradoEvent;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.springframework.data.domain.AbstractAggregateRoot;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity @Table(name = "payment_orders")
 @Getter @Setter @NoArgsConstructor
-public class PagoEntity {
+public class PagoEntity extends AbstractAggregateRoot<PagoEntity> {
     public enum Estado { PREPARADO, ENVIADO, PENDIENTE, APLICADO, RECHAZADO, EXPIRADO, REVISION }
     @Id private UUID id;
     @Column(name = "usuario_id", nullable = false) private UUID usuarioId;
@@ -54,5 +56,7 @@ public class PagoEntity {
         estado = aplicado ? Estado.APLICADO : Estado.RECHAZADO;
         intentoConfirmacion = null; proximaConfirmacion = null; motivoRevision = null;
         if (aplicado) { this.idTransaccion = idTransaccion; this.autorizacion = autorizacion; }
+        // Se publica al guardar; los oyentes corren despues del commit.
+        registerEvent(new PagoCerradoEvent(id, usuarioId));
     }
 }

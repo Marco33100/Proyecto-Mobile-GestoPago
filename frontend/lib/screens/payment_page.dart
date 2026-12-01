@@ -12,8 +12,8 @@ import '../utils/money_format.dart';
 
 import '../widgets/paper_background.dart';
 import '../widgets/catalog_product_picker.dart';
+import '../widgets/payment_ticket.dart';
 import '../widgets/responsive.dart';
-import '../widgets/send_receipt_button.dart';
 import '../widgets/status_message.dart';
 
 class PaymentPage extends StatefulWidget {
@@ -77,7 +77,6 @@ class _PaymentPageState extends State<PaymentPage> {
   /// Ya se leyó el estado del autenticador (si falla, no se adivina).
   bool _factorKnown = false;
   bool _changingFactor = false;
-  bool _revealPin = false;
   bool _paymentsUnavailable = false;
   bool _obscurePassword = true;
   bool _showRecoveryInput = false;
@@ -328,7 +327,6 @@ class _PaymentPageState extends State<PaymentPage> {
     _pendingId = null;
     _payment = null;
     _product = null;
-    _revealPin = false;
     // Abierto desde el catálogo: volver ahí en lugar de un formulario vacío.
     if (!mounted) return;
     final navigator = Navigator.of(context);
@@ -736,7 +734,7 @@ class _PaymentPageState extends State<PaymentPage> {
             children: [
               Text('Resumen', style: textTheme.titleLarge),
               const SizedBox(height: 4),
-              _DetailLine(
+              DetailLine(
                 label: 'Cuenta',
                 value: _account == null
                     ? 'Sin seleccionar'
@@ -744,20 +742,20 @@ class _PaymentPageState extends State<PaymentPage> {
               ),
               if (_account != null) ...[
                 const Divider(height: 1),
-                _DetailLine(
+                DetailLine(
                   label: 'Disponible',
                   value: MoneyFormat.mxn(_account!['saldoDisponible']),
                 ),
               ],
               const Divider(height: 1),
-              _DetailLine(
+              DetailLine(
                 label: 'Servicio',
                 value: product == null
                     ? 'Sin seleccionar'
                     : '${textOf(product['servicio'])} · ${textOf(product['producto'])}',
               ),
               const Divider(height: 1),
-              _DetailLine(
+              DetailLine(
                 label: 'Importe',
                 value: amount == null || textOf(amount).isEmpty
                     ? 'Por capturar'
@@ -794,8 +792,8 @@ class _PaymentPageState extends State<PaymentPage> {
   Widget _buildCommunicationError() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _OutcomeCard(
-        style: _OutcomeStyle.communication,
+      OutcomeCard(
+        style: OutcomeStyle.communication,
         title: 'No pudimos confirmar tu compra',
         // _error ya dice qué pasó y que no se repita; aquí solo el porqué.
         description: _error ?? 'Se perdió la conexión con el servidor.',
@@ -809,7 +807,7 @@ class _PaymentPageState extends State<PaymentPage> {
       ),
       if (_payment != null) ...[
         const SizedBox(height: 16),
-        _paymentDetails(_payment!),
+        PaymentDetails(payment: _payment!),
       ],
     ],
   );
@@ -833,29 +831,11 @@ class _PaymentPageState extends State<PaymentPage> {
     }
 
     final state = textOf(payment['estado']);
-    final style = _OutcomeStyle.of(state);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _OutcomeCard(
-          style: style,
-          title: _statusTitle(state),
-          description: _statusDescription(state, payment),
-          // Confirmación visual: el importe cobrado, grande, solo si se aplicó.
-          amount: state == 'APLICADO'
-              ? MoneyFormat.totalMxn(
-                      payment['monto'],
-                      payment['comisionCliente'] ?? 0,
-                    ) ??
-                    MoneyFormat.mxn(payment['monto'])
-              : null,
-          detail: textOf(payment['aviso']).isEmpty
-              ? null
-              : textOf(payment['aviso']),
-        ),
-        const SizedBox(height: 16),
-        _paymentDetails(payment),
+        PaymentTicket(payment: payment),
         if (state == 'PREPARADO') ...[
           const SizedBox(height: 24),
           const _SectionLabel(
@@ -892,10 +872,6 @@ class _PaymentPageState extends State<PaymentPage> {
             label: const Text('Cancelar solicitud preparada'),
           ),
         ] else if (_terminal) ...[
-          if (state == 'APLICADO') ...[
-            const SizedBox(height: 16),
-            SendReceiptButton(api: _api, paymentId: payment['pagoId']),
-          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: _busy ? null : () => _run(_finishPayment),
@@ -917,90 +893,6 @@ class _PaymentPageState extends State<PaymentPage> {
           ),
         ],
       ],
-    );
-  }
-
-  Widget _paymentDetails(Map<String, dynamic> payment) {
-    final lines = <Widget>[];
-    void add(String label, Object? value, {bool money = false}) {
-      if (value == null || value.toString().trim().isEmpty) return;
-      lines.add(
-        _DetailLine(
-          label: label,
-          value: money ? MoneyFormat.mxn(value) : value.toString(),
-        ),
-      );
-    }
-
-    add('Servicio', payment['concepto']);
-    add('Cuenta', maskAccount(payment['numeroCuenta']));
-    add('Importe', payment['monto'], money: true);
-    add('Comisión', payment['comisionCliente'], money: true);
-    if (payment['monto'] != null && payment['comisionCliente'] != null) {
-      final total = MoneyFormat.totalMxn(
-        payment['monto'],
-        payment['comisionCliente'],
-      );
-      if (total != null) {
-        lines.add(_DetailLine(label: 'Total', value: total, emphasis: true));
-      }
-    }
-    add('Teléfono', payment['telefono']);
-    add('Referencia', payment['referencia']);
-    add(
-      'Saldo informado del servicio',
-      payment['saldoReferencia'],
-      money: true,
-    );
-    add('Transacción', payment['idTransaccion']);
-    add('Autorización', payment['autorizacion']);
-    add('Folio de pago', payment['upc']);
-    add('Vigencia', formatDateTime(payment['venceEn']));
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      decoration: BoxDecoration(
-        color: warmSurface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: outlineColor),
-      ),
-      child: Column(
-        children: [
-          for (var index = 0; index < lines.length; index++) ...[
-            if (index > 0) const Divider(height: 1),
-            lines[index],
-          ],
-          if (textOf(payment['pin']).isNotEmpty) ...[
-            const Divider(height: 1),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('PIN de la tarjeta'),
-              subtitle: Text(
-                _revealPin ? textOf(payment['pin']) : 'Oculto por seguridad',
-              ),
-              trailing: IconButton(
-                tooltip: _revealPin ? 'Ocultar PIN' : 'Mostrar PIN',
-                onPressed: () => setState(() => _revealPin = !_revealPin),
-                icon: Icon(
-                  _revealPin
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                ),
-              ),
-            ),
-          ],
-          if (textOf(payment['leyenda']).isNotEmpty) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: SelectableText(textOf(payment['leyenda'])),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -1279,30 +1171,6 @@ class _PaymentPageState extends State<PaymentPage> {
     );
   }
 
-  String _statusTitle(String state) => switch (state) {
-    'APLICADO' => 'Compra exitosa',
-    'PREPARADO' => 'Revisa tu pago',
-    'ENVIADO' || 'PENDIENTE' || 'REVISION' => 'Compra pendiente',
-    'RECHAZADO' => 'Compra rechazada',
-    'EXPIRADO' => 'Solicitud vencida',
-    _ => 'Estamos verificando tu pago',
-  };
-
-  // El aviso del servidor se muestra aparte, debajo de esta descripción.
-  String _statusDescription(String state, Map<String, dynamic> payment) {
-    return switch (state) {
-      'APLICADO' => 'Gestopago confirmó tu compra.',
-      'PREPARADO' =>
-        'Aún no se ha cobrado. Revisa los datos y autoriza para continuar.',
-      'ENVIADO' || 'PENDIENTE' => 'Aún no tenemos el resultado de tu pago.',
-      'REVISION' => 'El pago requiere revisión. No lo envíes de nuevo.',
-      // La causa la explica el aviso del servidor, debajo.
-      'RECHAZADO' => 'Tu pago no se realizó.',
-      'EXPIRADO' => 'La solicitud venció antes de completarse.',
-      _ => 'Consulta nuevamente para conocer el resultado confirmado.',
-    };
-  }
-
   String _referenceRuleMessage(Object? rule) => switch (textOf(rule)) {
     'IMPORTE_EXACTO' =>
       'El importe debe coincidir con el saldo que informó el proveedor.',
@@ -1375,157 +1243,6 @@ class _FixedPriceCard extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _DetailLine extends StatelessWidget {
-  const _DetailLine({
-    required this.label,
-    required this.value,
-    this.emphasis = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasis;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: emphasis
-                ? Theme.of(context).textTheme.titleMedium
-                : Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: emphasis
-                ? Theme.of(context).textTheme.titleMedium
-                : Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Aspecto de cada resultado: los cuatro que pide el negocio (exitosa,
-/// rechazada, pendiente y error de comunicación) más la revisión previa.
-class _OutcomeStyle {
-  const _OutcomeStyle(this.icon, this.background, this.foreground);
-
-  final IconData icon;
-  final Color background;
-  final Color foreground;
-
-  static const success = _OutcomeStyle(
-    Icons.check_circle_rounded,
-    successSurface,
-    ink,
-  );
-  static const rejected = _OutcomeStyle(
-    Icons.cancel_rounded,
-    errorSurface,
-    errorOnSurface,
-  );
-  static const expired = _OutcomeStyle(
-    Icons.event_busy_rounded,
-    errorSurface,
-    errorOnSurface,
-  );
-  static const pending = _OutcomeStyle(
-    Icons.hourglass_top_rounded,
-    terracottaSoft,
-    terracotta,
-  );
-  static const communication = _OutcomeStyle(Icons.wifi_off_rounded, sage, ink);
-  static const review = _OutcomeStyle(
-    Icons.fact_check_outlined,
-    warmSurface,
-    terracotta,
-  );
-
-  static _OutcomeStyle of(String state) => switch (state) {
-    'APLICADO' => success,
-    'RECHAZADO' => rejected,
-    'EXPIRADO' => expired,
-    'PREPARADO' => review,
-    _ => pending,
-  };
-}
-
-class _OutcomeCard extends StatelessWidget {
-  const _OutcomeCard({
-    required this.style,
-    required this.title,
-    required this.description,
-    this.amount,
-    this.detail,
-  });
-
-  final _OutcomeStyle style;
-  final String title;
-  final String description;
-  final String? amount;
-  final String? detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: style.background,
-          border: Border.all(color: style.foreground.withValues(alpha: .28)),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: .6, end: 1),
-              duration: AppMotion.of(
-                context,
-                const Duration(milliseconds: 360),
-              ),
-              curve: Curves.easeOutBack,
-              builder: (context, scale, child) =>
-                  Transform.scale(scale: scale, child: child),
-              child: Icon(style.icon, color: style.foreground, size: 44),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: style.foreground,
-              ),
-            ),
-            if (amount != null) ...[
-              const SizedBox(height: 4),
-              Text(amount!, style: theme.textTheme.headlineMedium),
-            ],
-            const SizedBox(height: 6),
-            Text(description, style: theme.textTheme.bodyMedium),
-            if (detail != null) ...[
-              const SizedBox(height: 12),
-              Text(detail!, style: theme.textTheme.bodyMedium),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// Producto elegido en el catálogo. "Cambiar" regresa al catálogo.

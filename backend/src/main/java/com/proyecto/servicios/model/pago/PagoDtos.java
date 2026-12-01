@@ -52,7 +52,6 @@ public final class PagoDtos {
     ) {
         @Override public String toString() { return "PagoResponse[protegido]"; }
     }
-    public record ComprobanteEnviado(String correo) { }
     /** Compra exitosa (APLICADO) para el historial. El detalle completo se obtiene con /consulta. */
     public record CompraResponse(
             UUID pagoId, String concepto, BigDecimal monto, Instant fecha,

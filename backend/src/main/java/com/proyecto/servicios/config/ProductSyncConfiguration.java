@@ -19,6 +19,11 @@ public class ProductSyncConfiguration {
         return createExecutor(2, 4, 100, "product-cache-");
     }
 
+    @Bean(name = "correoExecutor")
+    public Executor correoExecutor() {
+        return createExecutor(1, 1, 100, "correo-");
+    }
+
     private Executor createExecutor(
             int corePoolSize,
             int maxPoolSize,

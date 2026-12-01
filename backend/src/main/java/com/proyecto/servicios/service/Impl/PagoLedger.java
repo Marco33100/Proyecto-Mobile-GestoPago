@@ -170,7 +170,7 @@ public class PagoLedger {
             throw error(HttpStatus.SERVICE_UNAVAILABLE, "No fue posible verificar la referencia");
         boolean valida = referencia.estado() == PagoGateway.EstadoReferencia.VALIDA;
         pago.setReferenciaValidada(valida);
-        if (!valida) pago.setEstado(PagoEntity.Estado.RECHAZADO);
+        if (!valida) pago.cerrar(false, null, null);
         pago.setConsultaReferenciaEn(Instant.now());
         pago.setConsultaReferenciaCifrada(crypto.proteger(serializar(referencia)));
     }
@@ -357,8 +357,8 @@ public class PagoLedger {
         }
         String aviso = avisoEstado(pago, pin);
         var payload = leerPayload(pago);
-        // confirmTx y algunas ventas no traen leyenda: el proveedor pide imprimir la del producto.
-        if (pago.getEstado() == PagoEntity.Estado.APLICADO && (leyenda == null || leyenda.isBlank()))
+        // Antes de cobrar, en rechazos y en algunas ventas no hay leyenda propia: va la del producto.
+        if (leyenda == null || leyenda.isBlank())
             leyenda = productos.findById(payload.path(CAMPO_ID_PRODUCTO).asInt())
                     .map(com.proyecto.servicios.entity.gestopago.ProductEntity::getLegend).orElse(null);
         BigDecimal deuda = saldoReferencia(pago);

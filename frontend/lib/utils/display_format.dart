@@ -25,3 +25,14 @@ String? formatDateTime(Object? value) {
   return '${two(date.day)}/${two(date.month)}/${date.year} '
       '${two(date.hour)}:${two(date.minute)}';
 }
+
+/// Número de autorización del pago, o por qué todavía no lo hay.
+String authorizationOf(Map<String, dynamic> payment) {
+  final value = '${payment['autorizacion'] ?? ''}'.trim();
+  if (value.isNotEmpty) return value;
+  return switch (payment['estado']) {
+    'RECHAZADO' || 'EXPIRADO' => 'Sin autorización',
+    'PREPARADO' || 'ENVIADO' || 'PENDIENTE' || 'REVISION' => 'Pendiente',
+    _ => '',
+  };
+}
