@@ -55,6 +55,20 @@ class RegistrarClienteRequestValidationTest {
     }
 
     @Test
+    void empresaEIngresoSonObligatoriosAlRegistrarYAlActualizar() {
+        for (Class<?> dto : List.of(RegistrarClienteRequest.class, ActualizarClienteRequest.class, ActualizarMisDatosRequest.class)) {
+            for (String vacia : new String[]{null, "", "  "}) {
+                assertThat(validator.validateValue(dto, "empresa", vacia)).extracting(ConstraintViolation::getMessage)
+                        .contains("La empresa es obligatoria.");
+            }
+            assertThat(validator.validateValue(dto, "empresa", "Escuela")).isEmpty();
+            assertThat(validator.validateValue(dto, "ingresoMensual", null)).extracting(ConstraintViolation::getMessage)
+                    .containsExactly("El ingreso mensual es obligatorio.");
+            assertThat(validator.validateValue(dto, "ingresoMensual", BigDecimal.TEN)).isEmpty();
+        }
+    }
+
+    @Test
     void altaYActualizacionAceptanNombresYApellidosDesdeDosLetras() {
         for (Class<?> dto : List.of(RegistrarClienteRequest.class, ActualizarClienteRequest.class)) {
             for (String campo : List.of("nombre", "apellidoPaterno", "apellidoMaterno")) {

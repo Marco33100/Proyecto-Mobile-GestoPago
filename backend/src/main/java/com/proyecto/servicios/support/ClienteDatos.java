@@ -54,20 +54,6 @@ public final class ClienteDatos {
         }
     }
 
-    /** Ocupaciones del catalogo que pueden no tener ingreso. */
-    public static final java.util.Set<String> OCUPACIONES_SIN_INGRESO =
-            java.util.Set.of("Estudiante", "Ama(o) de casa",
-                    "Jubilado(a) o pensionado(a)");
-
-    /** El ingreso es obligatorio si hay empresa o la ocupacion implica un ingreso. */
-    public static void validarIngreso(String ocupacion, String empresa, java.math.BigDecimal ingreso) {
-        boolean puedeOmitirse = normalizarOpcional(empresa) == null && ocupacion != null
-                && OCUPACIONES_SIN_INGRESO.contains(normalizarTexto(ocupacion));
-        if (ingreso == null && !puedeOmitirse) {
-            throw new ClienteValidationException("El ingreso mensual es obligatorio si tienes empresa o un empleo");
-        }
-    }
-
     private static boolean nombreInvalido(String valor) {
         return valor == null || normalizarTexto(valor).length() < 2;
     }

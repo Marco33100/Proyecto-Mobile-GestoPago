@@ -39,7 +39,7 @@ void main() {
         return _ok({
           'paises': ['Argentina', 'México'],
           'nacionalidades': ['Mexicana'],
-          'ocupaciones': ['Docente', 'Estudiante'],
+          'ocupaciones': ['Docente', 'Comerciante'],
         });
       }
       if (request.url.path == '/api/catalogos/codigo-postal/06700') {

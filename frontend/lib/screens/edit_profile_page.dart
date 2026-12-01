@@ -120,8 +120,8 @@ class _EditProfilePageState extends State<EditProfilePage>
         'telefonoAlternativo': _optional('telefonoAlternativo'),
         'estadoCivil': _maritalStatus,
         'ocupacion': _text('ocupacion'),
-        'empresa': _optional('empresa'),
-        'ingresoMensual': _optional('ingresoMensual'),
+        'empresa': _text('empresa'),
+        'ingresoMensual': _text('ingresoMensual'),
         'domicilio': {
           for (final key in [
             'calle',
@@ -318,23 +318,14 @@ class _EditProfilePageState extends State<EditProfilePage>
               ]),
               _section('Trabajo', [
                 _catalog('ocupacion', 'Ocupación', _catalogs?.occupations),
-                _field(
-                  'empresa',
-                  'Empresa (opcional)',
-                  max: 150,
-                  optional: true,
-                ),
+                _field('empresa', 'Empresa', max: 150),
                 _field(
                   'ingresoMensual',
                   'Ingreso mensual',
                   keyboard: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  validator: (value) => ClienteValidators.incomeFor(
-                    value,
-                    occupation: _text('ocupacion'),
-                    company: _text('empresa'),
-                  ),
+                  validator: ClienteValidators.income,
                 ),
               ]),
               const SizedBox(height: AppSpace.sm),

@@ -17,19 +17,11 @@ void main() {
       expect(ClienteValidators.name('', optional: true), isNull);
     },
   );
-  test('ingreso opcional solo sin empresa y con ocupacion sin ingreso', () {
-    String? check(String occupation, String company, String value) =>
-        ClienteValidators.incomeFor(
-          value,
-          occupation: occupation,
-          company: company,
-        );
-    expect(check('Ama(o) de casa', '', ''), isNull);
-    expect(check('Desempleado(a)', '', ''), isNotNull);
-    expect(check('Docente', '', ''), isNotNull);
-    expect(check('Estudiante', 'Cafeteria', ''), isNotNull);
-    expect(check('Estudiante', '', '0'), isNotNull);
-    expect(check('Docente', '', '1500'), isNull);
+  test('el ingreso es obligatorio y mayor a cero', () {
+    for (final value in [null, '', '0', '0.00', '-1', '10.123']) {
+      expect(ClienteValidators.income(value), isNotNull, reason: '$value');
+    }
+    expect(ClienteValidators.income('1500.50'), isNull);
   });
   test('telefonos y CP conservan ceros, formatos estrictos', () {
     expect(ClienteValidators.phone('0123456789'), isNull);

@@ -6,7 +6,6 @@ import static com.proyecto.servicios.support.ClienteDatos.normalizarCorreo;
 import static com.proyecto.servicios.support.ClienteDatos.validarMayoriaDeEdad;
 import static com.proyecto.servicios.support.ClienteDatos.validarNombres;
 import static com.proyecto.servicios.support.ClienteDatos.validarSegundoNombre;
-import static com.proyecto.servicios.support.ClienteDatos.validarIngreso;
 import com.proyecto.servicios.support.PaginacionDatos;
 
 import com.proyecto.servicios.entity.sf.ClienteEntity;
@@ -168,7 +167,6 @@ public class ClienteServiceImpl implements ClienteService {
         validarMayoriaDeEdad(request.fechaNacimiento());
         validarNombres(request.nombre(), request.apellidoPaterno(), request.apellidoMaterno());
         validarSegundoNombre(request.segundoNombre());
-        validarIngreso(request.ocupacion(), request.empresa(), request.ingresoMensual());
         catalogoService.validarSeleccion(request.nacionalidad(), request.domicilio().pais(), request.ocupacion());
         return aplicar(id, request);
     }
@@ -184,7 +182,6 @@ public class ClienteServiceImpl implements ClienteService {
     @Transactional(transactionManager = "sfTransactionManager")
     public ClienteResponse actualizarPropio(com.proyecto.servicios.model.cliente.ActualizarMisDatosRequest datos) {
         ClienteEntity actual = clientePropio();
-        validarIngreso(datos.ocupacion(), datos.empresa(), datos.ingresoMensual());
         // La nacionalidad no cambia aqui: no se revalida un valor capturado antes del catalogo.
         catalogoService.validarSeleccion(null, datos.domicilio().pais(), datos.ocupacion());
         // Identidad y correo se conservan tal cual; solo cambian los datos que el cliente puede editar.
@@ -403,7 +400,7 @@ public class ClienteServiceImpl implements ClienteService {
         cliente.actualizar(new ClienteEntity.Nombre(normalizarTexto(request.nombre()), normalizarOpcional(request.segundoNombre()), normalizarTexto(request.apellidoPaterno()), normalizarTexto(request.apellidoMaterno())),
                 new ClienteEntity.Perfil(request.fechaNacimiento(), request.sexo(), normalizarTexto(request.nacionalidad()), request.estadoCivil(), normalizarOpcional(request.referenciaReconocimientoFacial())),
                 new ClienteEntity.Contacto(correoNormalizado, request.telefonoMovil(), normalizarOpcional(request.telefonoAlternativo())),
-                new ClienteEntity.Empleo(normalizarTexto(request.ocupacion()), normalizarOpcional(request.empresa()), request.ingresoMensual()),
+                new ClienteEntity.Empleo(normalizarTexto(request.ocupacion()), normalizarTexto(request.empresa()), request.ingresoMensual()),
                 ahora);
     }
 

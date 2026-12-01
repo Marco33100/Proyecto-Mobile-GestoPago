@@ -53,7 +53,8 @@ public record RegistrarClienteRequest(
         @Pattern(regexp = "^\\s*$|^\\d{10}$", message = "debe estar vacío o contener exactamente 10 dígitos")
         String telefonoAlternativo,
         @NotBlank @Size(max = 100) String ocupacion,
-        @Size(max = 150) String empresa,
+        @NotBlank(message = "La empresa es obligatoria.") @Size(max = 150) String empresa,
+        @NotNull(message = "El ingreso mensual es obligatorio.")
         @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal ingresoMensual,
         @NotNull @Valid ActualizarDomicilioRequest domicilio,
         @NotBlank(message = "La contrasena es obligatoria")

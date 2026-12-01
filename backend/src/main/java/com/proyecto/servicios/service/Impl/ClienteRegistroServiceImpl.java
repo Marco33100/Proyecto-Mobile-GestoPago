@@ -7,7 +7,6 @@ import static com.proyecto.servicios.support.ClienteDatos.normalizarCorreo;
 import static com.proyecto.servicios.support.ClienteDatos.validarMayoriaDeEdad;
 import static com.proyecto.servicios.support.ClienteDatos.validarNombres;
 import static com.proyecto.servicios.support.ClienteDatos.validarSegundoNombre;
-import static com.proyecto.servicios.support.ClienteDatos.validarIngreso;
 
 import com.proyecto.servicios.entity.sf.ClienteEntity;
 import com.proyecto.servicios.entity.sf.CuentaEntity;
@@ -121,7 +120,6 @@ public class ClienteRegistroServiceImpl implements ClienteRegistroService {
         validarMayoriaDeEdad(request.fechaNacimiento());
         validarNombres(request.nombre(), request.apellidoPaterno(), request.apellidoMaterno());
         validarSegundoNombre(request.segundoNombre());
-        validarIngreso(request.ocupacion(), request.empresa(), request.ingresoMensual());
         catalogoService.validarSeleccion(request.nacionalidad(), request.domicilio().pais(), request.ocupacion());
     }
 
@@ -158,7 +156,7 @@ public class ClienteRegistroServiceImpl implements ClienteRegistroService {
                 curp,
                 rfc,
                 new ClienteEntity.Contacto(correo, request.telefonoMovil(), normalizarOpcional(request.telefonoAlternativo())),
-                new ClienteEntity.Empleo(normalizarTexto(request.ocupacion()), normalizarOpcional(request.empresa()), request.ingresoMensual()),
+                new ClienteEntity.Empleo(normalizarTexto(request.ocupacion()), normalizarTexto(request.empresa()), request.ingresoMensual()),
                 ahora);
     }
 

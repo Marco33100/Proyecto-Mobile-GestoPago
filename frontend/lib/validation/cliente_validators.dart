@@ -84,29 +84,6 @@ abstract final class ClienteValidators {
     );
   }
 
-  /// Misma lista que el backend (ClienteDatos.OCUPACIONES_SIN_INGRESO).
-  static const occupationsWithoutIncome = {
-    'Estudiante',
-    'Ama(o) de casa',
-    'Jubilado(a) o pensionado(a)',
-  };
-
-  /// Obligatorio si hay empresa o la ocupación implica un ingreso.
-  static String? incomeFor(
-    String? value, {
-    required String occupation,
-    required String company,
-  }) {
-    final optional =
-        company.trim().isEmpty &&
-        occupationsWithoutIncome.contains(occupation.trim());
-    if (optional && (value ?? '').trim().isEmpty) return null;
-    if ((value ?? '').trim().isEmpty) {
-      return 'Obligatorio si tienes empresa o un empleo';
-    }
-    return income(value);
-  }
-
   static String? income(String? value) {
     final text = (value ?? '').trim();
     if (!RegExp(r'^[0-9]{1,17}(\.[0-9]{1,2})?$').hasMatch(text) ||

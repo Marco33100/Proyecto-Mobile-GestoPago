@@ -146,8 +146,8 @@ class _RegisterPageState extends State<RegisterPage> with PostalCodeLookup {
     ])
       key: _text(key),
     'segundoNombre': _optional('segundoNombre'),
-    'empresa': _optional('empresa'),
-    'ingresoMensual': _optional('ingresoMensual'),
+    'empresa': _text('empresa'),
+    'ingresoMensual': _text('ingresoMensual'),
     'telefonoAlternativo': _optional('telefonoAlternativo'),
     'sexo': _sexo,
     'estadoCivil': _estadoCivil,
@@ -608,17 +608,13 @@ class _RegisterPageState extends State<RegisterPage> with PostalCodeLookup {
       _groups([
         [
           _catalogField('ocupacion', 'Ocupación', _catalogs?.occupations),
-          _field('empresa', 'Empresa (opcional)', max: 150, optional: true),
+          _field('empresa', 'Empresa', max: 150),
           _field(
             'ingresoMensual',
             'Ingreso mensual',
             keyboard: const TextInputType.numberWithOptions(decimal: true),
             capitalization: TextCapitalization.none,
-            validator: (value) => ClienteValidators.incomeFor(
-              value,
-              occupation: _text('ocupacion'),
-              company: _text('empresa'),
-            ),
+            validator: ClienteValidators.income,
           ),
         ],
         [

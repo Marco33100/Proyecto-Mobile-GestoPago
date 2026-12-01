@@ -140,7 +140,7 @@ class ClienteServiceImplTest {
 
             ClienteResponse response = clienteService.actualizarPropio(
                     new com.proyecto.servicios.model.cliente.ActualizarMisDatosRequest("5599887766", null,
-                            EstadoCivil.CASADO, "Docente", null, new BigDecimal("1000.00"),
+                            EstadoCivil.CASADO, "Docente", "Escuela", new BigDecimal("1000.00"),
                             requestActualizacion().domicilio()));
 
             assertEquals("5599887766", response.telefonoMovil());
