@@ -189,6 +189,9 @@ void main() {
       await tap(tester, find.text('Guardar contraseña'));
       await tap(tester, find.text('Confirmar'));
       expect(find.text('La contraseña actual es incorrecta.'), findsOneWidget);
+      // Los campos se vacían sin marcarse en rojo.
+      expect(find.text('Escribe tu contraseña actual'), findsNothing);
+      expect(find.text('Usa de 8 a 12 caracteres'), findsNothing);
       expect(logouts, 0);
     },
   );

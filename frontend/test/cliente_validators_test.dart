@@ -7,9 +7,11 @@ void main() {
     () {
       expect(ClienteValidators.name('  María    José  '), isNull);
       expect(ClienteValidators.name('李小明'), isNull);
-      expect(ClienteValidators.name('Al', optional: true), isNotNull);
-      expect(ClienteValidators.name('Ana', optional: true), isNull);
-      for (final value in [' ', 'Al', 'Marco2', 'Marco@', 'A' * 51]) {
+      expect(ClienteValidators.name('Al'), isNull);
+      expect(ClienteValidators.name('A', optional: true), isNotNull);
+      expect(ClienteValidators.name('Al', optional: true), isNull);
+      expect(ClienteValidators.name('A'), 'Escribe al menos 2 letras');
+      for (final value in [' ', 'A', 'M2', 'Marco2', 'Marco@', 'A' * 51]) {
         expect(ClienteValidators.name(value), isNotNull);
       }
       expect(ClienteValidators.name('', optional: true), isNull);

@@ -15,9 +15,8 @@ abstract final class ClienteValidators {
   static String? name(String? value, {bool optional = false}) {
     final text = normalizeText(value ?? '');
     if (optional && text.isEmpty) return null;
-    if (text.length < 3 || text.length > 50) {
-      return 'Usa entre 3 y 50 letras';
-    }
+    if (text.length < 2) return 'Escribe al menos 2 letras';
+    if (text.length > 50) return 'Escribe máximo 50 letras';
     if (!RegExp(r'^\p{L}+(?: \p{L}+)*$', unicode: true).hasMatch(text)) {
       return 'Usa solamente letras y espacios';
     }

@@ -18,11 +18,24 @@ class ClienteDatosTest {
     }
 
     @Test
-    void segundoNombreOpcionalPeroDeTresLetras() {
+    void nombresYApellidosDesdeDosLetras() {
+        assertThatNoException().isThrownBy(() -> ClienteDatos.validarNombres("Al", "Li", " Xu "));
+        for (String corto : new String[]{"A", " A ", null}) {
+            assertThatThrownBy(() -> ClienteDatos.validarNombres(corto, "Li", "Xu"))
+                    .isInstanceOf(ClienteValidationException.class);
+            assertThatThrownBy(() -> ClienteDatos.validarNombres("Al", corto, "Xu"))
+                    .isInstanceOf(ClienteValidationException.class);
+            assertThatThrownBy(() -> ClienteDatos.validarNombres("Al", "Li", corto))
+                    .isInstanceOf(ClienteValidationException.class);
+        }
+    }
+
+    @Test
+    void segundoNombreOpcionalPeroDeDosLetras() {
         assertThatNoException().isThrownBy(() -> ClienteDatos.validarSegundoNombre(null));
         assertThatNoException().isThrownBy(() -> ClienteDatos.validarSegundoNombre("  "));
-        assertThatNoException().isThrownBy(() -> ClienteDatos.validarSegundoNombre("Ana"));
-        assertThatThrownBy(() -> ClienteDatos.validarSegundoNombre(" An "))
+        assertThatNoException().isThrownBy(() -> ClienteDatos.validarSegundoNombre("An"));
+        assertThatThrownBy(() -> ClienteDatos.validarSegundoNombre(" A "))
                 .isInstanceOf(ClienteValidationException.class);
     }
 

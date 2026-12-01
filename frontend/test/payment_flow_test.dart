@@ -200,6 +200,13 @@ void main() {
                   'idProducto': 205,
                   'tipoFront': 2,
                 },
+                {
+                  'servicio': 'Luz',
+                  'producto': 'Recibo de luz',
+                  'idServicio': 77,
+                  'idProducto': 206,
+                  'tipoFront': 2,
+                },
               ],
             },
           };
@@ -269,6 +276,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Referencia del servicio'), findsOneWidget);
       expect(find.text('Teléfono de la recarga'), findsNothing);
+      const missing = 'Escribe la referencia que aparece en tu recibo';
+      await tester.ensureVisible(find.text('Referencia del servicio'));
+      await tester.pumpAndSettle();
+      final field = find.ancestor(
+        of: find.text('Referencia del servicio'),
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(field, '1');
+      await tester.enterText(field, '');
+      await tester.pumpAndSettle();
+      expect(find.text(missing), findsOneWidget, reason: 'avisa al momento');
+      await openCatalog();
+      await search('luz');
+      await tester.tap(find.text('Recibo de luz'));
+      await tester.pumpAndSettle();
+      expect(find.text(missing), findsNothing, reason: 'campo nuevo, sin rojo');
       await openCatalog();
       await search('recarga 10');
       await tester.tap(find.text('Recarga 10'));

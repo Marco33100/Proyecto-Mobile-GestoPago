@@ -128,6 +128,7 @@ class _AdminSearchPageState extends State<AdminSearchPage> {
       keyboardType: key == 'id' || key == 'telefono'
           ? TextInputType.number
           : TextInputType.text,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: (value) {
         final text = value?.trim() ?? '';
         if (text.isEmpty) return null;
@@ -497,6 +498,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                 ),
                 onChanged: (value) => amount = value,
                 onFieldSubmitted: (_) => submit(context),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (value) =>
                     RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(value ?? '') &&
                         RegExp('[1-9]').hasMatch(value!)

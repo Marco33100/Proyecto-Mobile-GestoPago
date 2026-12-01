@@ -54,6 +54,16 @@ class RegistrarClienteRequestValidationTest {
         }
     }
 
+    @Test
+    void altaYActualizacionAceptanNombresYApellidosDesdeDosLetras() {
+        for (Class<?> dto : List.of(RegistrarClienteRequest.class, ActualizarClienteRequest.class)) {
+            for (String campo : List.of("nombre", "apellidoPaterno", "apellidoMaterno")) {
+                assertThat(validator.validateValue(dto, campo, "Li")).as(campo).isEmpty();
+                assertThat(validator.validateValue(dto, campo, "L")).as(campo).isNotEmpty();
+            }
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"sin-arroba", "uno@", "@example.com"})
     void altaYActualizacionUsanElMensajeSolicitadoParaCorreoInvalido(String valor) {

@@ -205,6 +205,7 @@ ThemeData gestopagoTheme() {
           labelLarge: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
+            color: ink,
           ),
         ),
     appBarTheme: const AppBarTheme(

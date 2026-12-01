@@ -341,6 +341,7 @@ class _RegisterPageState extends State<RegisterPage> {
               )
             : null,
       ),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator:
           validator ??
           (value) => optional && (value ?? '').trim().isEmpty
@@ -401,6 +402,7 @@ class _RegisterPageState extends State<RegisterPage> {
               child: Text(option, overflow: TextOverflow.ellipsis),
             ),
         ],
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         validator: (value) => value == null ? 'Elige una opción' : null,
         onChanged: _loading
             ? null

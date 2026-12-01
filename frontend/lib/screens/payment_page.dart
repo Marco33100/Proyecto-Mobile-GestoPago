@@ -607,6 +607,8 @@ class _PaymentPageState extends State<PaymentPage> {
             const SizedBox(height: 12),
             if (_requiresReference)
               TextFormField(
+                // Clave por producto: al cambiarlo, el campo vacío no sale en rojo.
+                key: ValueKey(('referencia', _product)),
                 controller: _referenceController,
                 enabled: !_busy,
                 maxLength: 100,
@@ -622,6 +624,7 @@ class _PaymentPageState extends State<PaymentPage> {
                           ? textOf(_product?['legend'])
                           : null,
                     ),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Escribe la referencia que aparece en tu recibo';
@@ -634,6 +637,7 @@ class _PaymentPageState extends State<PaymentPage> {
               ),
             if (_requiresPhone)
               TextFormField(
+                key: ValueKey(('telefono', _product)),
                 controller: _phoneController,
                 enabled: !_busy,
                 keyboardType: TextInputType.phone,
@@ -647,6 +651,7 @@ class _PaymentPageState extends State<PaymentPage> {
                   helperText: 'Escribe entre 10 y 20 dígitos.',
                   prefixIcon: Icon(Icons.phone_iphone_rounded),
                 ),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (value) =>
                     value != null &&
                         RegExp(r'^\d{10,20}$').hasMatch(value.trim())
@@ -655,6 +660,7 @@ class _PaymentPageState extends State<PaymentPage> {
               ),
             if (_product!['tipoFront'] != 1)
               TextFormField(
+                key: ValueKey(('importe', _product)),
                 controller: _amountController,
                 enabled: !_busy,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -669,6 +675,7 @@ class _PaymentPageState extends State<PaymentPage> {
                   labelText: 'Importe en MXN',
                   prefixIcon: Icon(Icons.payments_outlined),
                 ),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: _validateAmount,
               )
             else

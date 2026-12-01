@@ -42,15 +42,15 @@ public final class ClienteDatos {
 
     public static void validarNombres(String nombre, String apellidoPaterno, String apellidoMaterno) {
         if (nombreInvalido(nombre) || nombreInvalido(apellidoPaterno) || nombreInvalido(apellidoMaterno)) {
-            throw new ClienteValidationException("Nombre y apellidos deben tener al menos 3 letras");
+            throw new ClienteValidationException("Nombre y apellidos deben tener al menos 2 letras");
         }
     }
 
-    /** Opcional, pero si se captura debe tener al menos 3 letras. */
+    /** Opcional, pero si se captura debe tener al menos 2 letras. */
     public static void validarSegundoNombre(String valor) {
         String texto = normalizarOpcional(valor);
-        if (texto != null && texto.length() < 3) {
-            throw new ClienteValidationException("El segundo nombre debe tener al menos 3 letras");
+        if (texto != null && texto.length() < 2) {
+            throw new ClienteValidationException("El segundo nombre debe tener al menos 2 letras");
         }
     }
 
@@ -69,6 +69,6 @@ public final class ClienteDatos {
     }
 
     private static boolean nombreInvalido(String valor) {
-        return valor == null || normalizarTexto(valor).length() < 3;
+        return valor == null || normalizarTexto(valor).length() < 2;
     }
 }

@@ -155,6 +155,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ...InputFilters.forField(key),
       ],
       decoration: InputDecoration(labelText: label),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator:
           validator ??
           (value) => optional && (value ?? '').trim().isEmpty
@@ -182,6 +183,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               child: Text(option, overflow: TextOverflow.ellipsis),
             ),
         ],
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         validator: (value) => value == null ? 'Elige una opción' : null,
         onChanged: _saving ? null : (value) => _c(key).text = value ?? '',
       ),
@@ -200,6 +202,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         for (final status in _maritalStatuses)
           DropdownMenuItem(value: status, child: Text(optionLabel(status))),
       ],
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: (value) => value == null ? 'Elige una opción' : null,
       onChanged: _saving
           ? null

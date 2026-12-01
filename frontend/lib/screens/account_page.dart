@@ -37,7 +37,7 @@ class _AccountPageState extends State<AccountPage> {
   late final _api =
       widget.api ??
       ProfileApiService(PaymentApiService(_client, widget.session));
-  final _form = GlobalKey<FormState>();
+  var _form = GlobalKey<FormState>();
   final _current = TextEditingController();
   final _replacement = TextEditingController();
   final _confirmation = TextEditingController();
@@ -140,7 +140,11 @@ class _AccountPageState extends State<AccountPage> {
         _current.clear();
         _replacement.clear();
         _confirmation.clear();
-        setState(() => _saving = false);
+        setState(() {
+          _saving = false;
+          // Formulario nuevo: si no, los campos recién vaciados salen en rojo.
+          _form = GlobalKey<FormState>();
+        });
       }
     }
   }
@@ -160,6 +164,7 @@ class _AccountPageState extends State<AccountPage> {
       autocorrect: false,
       enabled: !_busy,
       decoration: InputDecoration(labelText: label),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: validator,
     ),
   );

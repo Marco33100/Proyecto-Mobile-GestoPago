@@ -332,6 +332,53 @@ void main() {
     },
   );
 
+  testWidgets('el error sale al escribir y solo en ese campo', (tester) async {
+    final client = MockClient((_) async => http.Response('{}', 404));
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegisterPage(session: session(), authApi: AuthApiService(client)),
+      ),
+    );
+    Future<void> type(String key, String text) async {
+      final field = find.byKey(ValueKey(key));
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.enterText(field, text);
+      await tester.pumpAndSettle();
+    }
+
+    const short = 'Escribe al menos 2 letras';
+    await type('nombre', 'A');
+    expect(find.text(short), findsOneWidget);
+    await type('apellidoPaterno', 'L');
+    expect(find.text(short), findsNWidgets(2));
+    await type('nombre', 'Al');
+    await type('apellidoPaterno', 'Li');
+    expect(find.text(short), findsNothing);
+  });
+
+  testWidgets('la confirmacion se revisa al cambiar la contrasena', (
+    tester,
+  ) async {
+    final client = MockClient((_) async => http.Response('{}', 404));
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegisterPage(session: session(), authApi: AuthApiService(client)),
+      ),
+    );
+    await fillForm(tester);
+    final mismatch = find.text('Las contraseñas no coinciden');
+    expect(mismatch, findsNothing);
+    final password = find.byKey(const ValueKey('contrasena'));
+    await tester.ensureVisible(password);
+    await tester.pumpAndSettle();
+    await tester.enterText(password, 'Otra1234!');
+    await tester.pumpAndSettle();
+    expect(mismatch, findsOneWidget);
+  });
+
   testWidgets('contrasena debil no llama API; nombres se normalizan', (
     tester,
   ) async {

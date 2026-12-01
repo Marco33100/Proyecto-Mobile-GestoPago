@@ -281,6 +281,7 @@ class _LoginPageState extends State<LoginPage> {
                             labelText: 'Correo electrónico',
                             prefixIcon: _FieldIcon(Icons.mail_outline_rounded),
                           ),
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: LoginValidators.email,
                         ),
                         const SizedBox(height: 16),
@@ -313,6 +314,7 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
                           ),
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
                           validator: LoginValidators.password,
                         ),
                         if (_errorMessage != null) ...[

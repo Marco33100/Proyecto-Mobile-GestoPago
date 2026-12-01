@@ -139,6 +139,7 @@ class _BankAccountsPageState extends State<BankAccountsPage> {
                     counterText: '',
                   ),
                   onFieldSubmitted: (_) => _lookup(),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (v) =>
                       RegExp(
                         r'^CTA-[0-9A-F]{20}$',

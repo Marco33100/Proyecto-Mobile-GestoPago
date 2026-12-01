@@ -20,13 +20,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record RegistrarClienteRequest(
-        @NotBlank(message = "El nombre es obligatorio y no puede contener solo espacios.") @Size(min = 3, max = 50)
+        @NotBlank(message = "El nombre es obligatorio y no puede contener solo espacios.") @Size(min = 2, max = 50)
         @Pattern(regexp = "^ *[\\p{L}]+(?: +[\\p{L}]+)*+ *$") String nombre,
         @Size(max = 50)
         @Pattern(regexp = "^ *$|^ *[\\p{L}]+(?: +[\\p{L}]+)*+ *$") String segundoNombre,
-        @NotBlank @Size(min = 3, max = 50)
+        @NotBlank @Size(min = 2, max = 50)
         @Pattern(regexp = "^ *[\\p{L}]+(?: +[\\p{L}]+)*+ *$") String apellidoPaterno,
-        @NotBlank @Size(min = 3, max = 50)
+        @NotBlank @Size(min = 2, max = 50)
         @Pattern(regexp = "^ *[\\p{L}]+(?: +[\\p{L}]+)*+ *$") String apellidoMaterno,
         @NotNull @Past @MayorDeEdad
         @JsonDeserialize(using = FechaSinHoraDeserializer.class)

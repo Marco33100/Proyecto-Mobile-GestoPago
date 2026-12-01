@@ -102,6 +102,7 @@ class _ReconciliationPageState extends State<ReconciliationPage> {
               decoration: const InputDecoration(
                 labelText: 'Identificador de propuesta',
               ),
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               validator: (value) => _uuidPattern.hasMatch(value?.trim() ?? '')
                   ? null
                   : 'Escribe el identificador completo de la propuesta',
@@ -230,6 +231,7 @@ class _ProposalCreatePageState extends State<ProposalCreatePage> {
       maxLines: lines == 1 ? 1 : lines + 3,
       keyboardType: numeric ? TextInputType.number : TextInputType.multiline,
       decoration: InputDecoration(labelText: label),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: (value) {
         final text = value?.trim() ?? '';
         if (text.length < min) return 'Escribe al menos $min caracteres';
@@ -608,6 +610,7 @@ class _ProposalReviewPageState extends State<ProposalReviewPage> {
                     maxLength: 1000,
                     minLines: 2,
                     maxLines: 5,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     validator: (value) => (value?.trim().length ?? 0) < 10
                         ? 'Escribe al menos diez caracteres'
                         : null,
