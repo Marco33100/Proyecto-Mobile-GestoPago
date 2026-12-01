@@ -56,7 +56,7 @@ public final class ClienteDatos {
 
     /** Ocupaciones del catalogo que pueden no tener ingreso. */
     public static final java.util.Set<String> OCUPACIONES_SIN_INGRESO =
-            java.util.Set.of("Desempleado(a)", "Estudiante", "Ama(o) de casa",
+            java.util.Set.of("Estudiante", "Ama(o) de casa",
                     "Jubilado(a) o pensionado(a)");
 
     /** El ingreso es obligatorio si hay empresa o la ocupacion implica un ingreso. */

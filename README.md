@@ -228,6 +228,7 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 | PUT | `/api/usuarios/password` | Autenticado | Cambiar la contraseña propia |
 | POST | `/api/clientes` | Ejecutivo | Alta de cliente (cliente + domicilio + cuenta + usuario) |
 | POST | `/api/clientes/registro` | Público | Registro propio desde el login: mismos datos y validaciones; límite de intentos por IP |
+| GET | `/api/catalogos/codigo-postal/{cp}` | Público | Estado, municipio y colonias de un código postal de México ([Postali](https://postali.app/api), datos de SEPOMEX). `codigo` 0 si no existe, **429** con más de 30 consultas por minuto por IP, **503** si no responde |
 | GET | `/api/catalogos/registro` | Público | Países, nacionalidades y ocupaciones para las listas del registro; el alta valida contra ellos |
 | GET | `/api/clientes/mis-datos` | Cliente | Datos propios (contacto, domicilio y empleo) |
 | PUT | `/api/clientes/mis-datos` | Cliente | Edita teléfonos, estado civil, domicilio, ocupación, empresa e ingreso; identidad y correo no cambian |

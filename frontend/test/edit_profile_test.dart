@@ -39,7 +39,14 @@ void main() {
         return _ok({
           'paises': ['Argentina', 'México'],
           'nacionalidades': ['Mexicana'],
-          'ocupaciones': ['Docente', 'Desempleado(a)'],
+          'ocupaciones': ['Docente', 'Estudiante'],
+        });
+      }
+      if (request.url.path == '/api/catalogos/codigo-postal/06700') {
+        return _ok({
+          'estado': 'Ciudad de México',
+          'municipio': 'Cuauhtémoc',
+          'colonias': ['Roma Norte'],
         });
       }
       if (request.method == 'PUT') {
@@ -93,12 +100,16 @@ void main() {
       find.byKey(const ValueKey('telefonoMovil')),
       '5599887766',
     );
+    await tester.enterText(find.byKey(const ValueKey('codigoPostal')), '06700');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
 
     expect(sent!['telefonoMovil'], '5599887766');
     expect(sent!['ingresoMensual'], '1500.5');
     expect((sent!['domicilio'] as Map)['pais'], 'México');
+    expect((sent!['domicilio'] as Map)['colonia'], 'Roma Norte');
+    expect((sent!['domicilio'] as Map)['estado'], 'Ciudad de México');
     expect(sent!.containsKey('nombre'), isFalse);
     expect(sent!.containsKey('correo'), isFalse);
     expect(result, isTrue);

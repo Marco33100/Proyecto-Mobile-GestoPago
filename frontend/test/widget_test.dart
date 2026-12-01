@@ -13,7 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 bool isCatalog(http.Request request) =>
-    request.url.path == '/api/catalogos/registro';
+    request.url.path.startsWith('/api/catalogos/');
 
 LoginSession session({String rol = 'EJECUTIVO'}) => LoginSession(
   accessToken: 'token-prueba',
@@ -331,6 +331,105 @@ void main() {
       expect(find.textContaining('Solo un ejecutivo'), findsOneWidget);
     },
   );
+
+  testWidgets('el codigo postal rellena la direccion y ofrece sus colonias', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var fails = false;
+    final slow = Completer<void>();
+    final client = MockClient((request) async {
+      final code = request.url.pathSegments.last;
+      if (code == '11111') await slow.future;
+      if (code == 'registro' || fails) return http.Response('{}', 503);
+      if (code == '99999') return http.Response('{"codigo":0}', 200);
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'codigo': 1,
+            'datos': {
+              'estado': 'Ciudad de México',
+              'municipio': code == '11111' ? 'Tardío' : 'Cuauhtémoc',
+              'colonias': code == '06700'
+                  ? ['Roma Norte']
+                  : ['Centro', 'Guerrero'],
+            },
+          }),
+        ),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegisterPage(
+          session: session(),
+          authApi: AuthApiService(client),
+          initialClient: const {
+            'id': 1,
+            'nombre': 'Ana',
+            'apellidoPaterno': 'Ruiz',
+            'apellidoMaterno': 'Paz',
+            'fechaNacimiento': '1990-01-01',
+            'curp': 'MALM900101HDFRPR01',
+            'rfc': 'MALM900101AB1',
+            'nacionalidad': 'Mexicana',
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    Future<void> type(String code) async {
+      await tester.enterText(find.byKey(const ValueKey('codigoPostal')), code);
+      await tester.pumpAndSettle();
+    }
+
+    String value(String key) => tester
+        .widget<TextFormField>(find.byKey(ValueKey(key)))
+        .controller!
+        .text;
+    final list = find.byType(DropdownButtonFormField<String>);
+    final neighborhood = find.byKey(const ValueKey('colonia'));
+
+    await type('0670');
+    expect(value('municipio'), isEmpty, reason: 'aun no son 5 digitos');
+    await type('06700');
+    expect(value('municipio'), 'Cuauhtémoc');
+    expect(value('estado'), 'Ciudad de México');
+    expect(list, findsOneWidget);
+    expect(find.text('Roma Norte'), findsOneWidget, reason: 'unica opcion');
+
+    await type('06000');
+    expect(find.text('Roma Norte'), findsNothing, reason: 'es otra lista');
+    await tester.tap(neighborhood);
+    await tester.pumpAndSettle();
+    expect(find.text('Guerrero'), findsWidgets);
+    await tester.tap(find.text('Otra (escribirla)').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(neighborhood, 'Colonia nueva');
+    expect(value('colonia'), 'Colonia nueva');
+
+    await type('99999');
+    expect(find.textContaining('No encontramos este código'), findsOneWidget);
+    expect(list, findsNothing);
+    fails = true;
+    await type('06001');
+    expect(find.textContaining('No se pudo consultar'), findsOneWidget);
+    fails = false;
+
+    // Una respuesta lenta de un código anterior no pisa la del actual.
+    await tester.enterText(find.byKey(const ValueKey('codigoPostal')), '11111');
+    await tester.pump();
+    await type('06000');
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(value('municipio'), 'Cuauhtémoc');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('el error sale al escribir y solo en ese campo', (tester) async {
     final client = MockClient((_) async => http.Response('{}', 404));

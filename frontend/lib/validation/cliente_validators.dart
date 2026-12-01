@@ -86,7 +86,6 @@ abstract final class ClienteValidators {
 
   /// Misma lista que el backend (ClienteDatos.OCUPACIONES_SIN_INGRESO).
   static const occupationsWithoutIncome = {
-    'Desempleado(a)',
     'Estudiante',
     'Ama(o) de casa',
     'Jubilado(a) o pensionado(a)',

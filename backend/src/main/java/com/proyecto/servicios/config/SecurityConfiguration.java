@@ -104,7 +104,7 @@ public class SecurityConfiguration {
                                 "/actuator/health", "/error"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/clientes/registro").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/catalogos/registro").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/catalogos/registro", "/api/catalogos/codigo-postal/*").permitAll()
                         .requestMatchers("/api/auth/register").denyAll()
                         .requestMatchers("/api/usuarios/busqueda").hasRole(EJECUTIVO)
                         .requestMatchers("/api/pagos/conciliacion", "/api/pagos/conciliacion/**").hasRole(EJECUTIVO)

@@ -8,6 +8,7 @@ import '../config/api_config.dart';
 import '../models/login_challenge.dart';
 import '../models/login_session.dart';
 import 'auth_headers.dart';
+import 'postal_code_service.dart';
 
 /// Opciones de los campos de lista del registro.
 typedef RegistrationCatalogs = ({
@@ -55,6 +56,8 @@ class AuthApiService {
           : 'Cliente registrado. Cuenta: $number';
     },
   );
+
+  Future<PostalCode?> postalCode(String code) => findPostalCode(_client, code);
 
   /// Ruta pública. Null si no se pudo cargar: el formulario usa texto libre
   /// y el servidor sigue validando contra el catálogo.

@@ -41,7 +41,7 @@ class ClienteDatosTest {
 
     @Test
     void ingresoSoloOpcionalSinEmpresaYConOcupacionSinIngreso() {
-        assertThatNoException().isThrownBy(() -> ClienteDatos.validarIngreso("Desempleado(a)", null, null));
+        assertThatNoException().isThrownBy(() -> ClienteDatos.validarIngreso("Ama(o) de casa", null, null));
         assertThatNoException().isThrownBy(() -> ClienteDatos.validarIngreso("Estudiante", " ", null));
         assertThatNoException().isThrownBy(() -> ClienteDatos.validarIngreso("Docente", null, java.math.BigDecimal.TEN));
         assertThatThrownBy(() -> ClienteDatos.validarIngreso("Docente", null, null))

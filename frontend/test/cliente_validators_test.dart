@@ -24,7 +24,8 @@ void main() {
           occupation: occupation,
           company: company,
         );
-    expect(check('Desempleado(a)', '', ''), isNull);
+    expect(check('Ama(o) de casa', '', ''), isNull);
+    expect(check('Desempleado(a)', '', ''), isNotNull);
     expect(check('Docente', '', ''), isNotNull);
     expect(check('Estudiante', 'Cafeteria', ''), isNotNull);
     expect(check('Estudiante', '', '0'), isNotNull);

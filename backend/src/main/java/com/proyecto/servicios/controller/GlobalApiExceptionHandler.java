@@ -133,6 +133,12 @@ public class GlobalApiExceptionHandler extends ResponseEntityExceptionHandler {
         return response(HttpStatus.SERVICE_UNAVAILABLE, message, new HttpHeaders());
     }
 
+    @ExceptionHandler(feign.FeignException.class)
+    ResponseEntity<Object> servicioExterno(feign.FeignException exception, HttpServletRequest request) {
+        log.warn("Servicio externo no disponible: {}", exception.getClass().getSimpleName());
+        return response(HttpStatus.SERVICE_UNAVAILABLE, "El servicio consultado no esta disponible", new HttpHeaders());
+    }
+
     @ExceptionHandler(ProductIntegrationException.class)
     ResponseEntity<Object> integracion(ProductIntegrationException exception, HttpServletRequest request) {
         // El mensaje de una integracion puede contener una URL o una respuesta del proveedor.

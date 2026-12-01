@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/payment_api_service.dart';
+import '../services/postal_code_service.dart';
 import '../services/profile_api_service.dart';
 import '../theme.dart';
 import '../utils/display_format.dart';
 import '../validation/cliente_validators.dart';
 import '../validation/input_filters.dart';
 import '../widgets/management_layout.dart';
+import '../widgets/postal_code_lookup.dart';
 import '../widgets/status_message.dart';
 
 /// El cliente edita su contacto, domicilio, estado civil y empleo. Nombre,
@@ -22,7 +24,8 @@ class EditProfilePage extends StatefulWidget {
   State<EditProfilePage> createState() => _EditProfilePageState();
 }
 
-class _EditProfilePageState extends State<EditProfilePage> {
+class _EditProfilePageState extends State<EditProfilePage>
+    with PostalCodeLookup {
   static const _maritalStatuses = [
     'SOLTERO',
     'CASADO',
@@ -39,6 +42,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+
+  @override
+  TextEditingController addressController(String key) => _c(key);
+
+  @override
+  Future<PostalCode?> findPostal(String code) => widget.api.postalCode(code);
 
   TextEditingController _c(String key) =>
       _controllers.putIfAbsent(key, TextEditingController.new);
@@ -142,11 +151,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     bool optional = false,
     String? Function(String?)? validator,
     TextInputType? keyboard,
+    String? helper,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpace.lg),
     child: TextFormField(
       key: ValueKey(key),
       controller: _c(key),
+      onChanged: onChanged,
       enabled: !_saving,
       keyboardType: keyboard,
       textInputAction: TextInputAction.next,
@@ -154,7 +166,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
         LengthLimitingTextInputFormatter(max),
         ...InputFilters.forField(key),
       ],
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helper,
+        helperMaxLines: 2,
+      ),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       validator:
           validator ??
@@ -165,10 +181,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
   );
 
   /// Lista del catálogo; sin catálogo (sin red) queda como texto.
-  Widget _catalog(String key, String label, List<String>? options) {
-    if (options == null || options.isEmpty) return _field(key, label, max: 60);
+  Widget _catalog(
+    String key,
+    String label,
+    List<String>? options, {
+    int max = 60,
+  }) {
+    if (options == null || options.isEmpty) return _field(key, label, max: max);
     final current = _c(key).text;
     return Padding(
+      // Otra lista de opciones es otro campo: no conserva la elección anterior.
+      key: ObjectKey(options),
       padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: DropdownButtonFormField<String>(
         key: ValueKey(key),
@@ -185,7 +208,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ],
         autovalidateMode: AutovalidateMode.onUserInteraction,
         validator: (value) => value == null ? 'Elige una opción' : null,
-        onChanged: _saving ? null : (value) => _c(key).text = value ?? '',
+        onChanged: _saving
+            ? null
+            : key == 'colonia'
+            ? chooseNeighborhood
+            : (value) => _c(key).text = value ?? '',
       ),
     );
   }
@@ -267,22 +294,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 _maritalField(),
               ]),
               _section('Domicilio', [
+                _field(
+                  'codigoPostal',
+                  'Código postal',
+                  keyboard: TextInputType.number,
+                  max: 5,
+                  validator: ClienteValidators.postalCode,
+                  helper: postalHint,
+                  onChanged: onPostalCodeChanged,
+                ),
+                _catalog('colonia', 'Colonia', neighborhoods, max: 100),
+                _field('municipio', 'Municipio', max: 60),
+                _field('estado', 'Estado', max: 40),
                 _field('calle', 'Calle'),
-                _field('colonia', 'Colonia'),
                 _field('numeroExterior', 'Número exterior', max: 10),
                 _field(
                   'numeroInterior',
                   'Número interior (opcional)',
                   max: 10,
                   optional: true,
-                ),
-                _field('municipio', 'Municipio', max: 60),
-                _field('estado', 'Estado', max: 40),
-                _field(
-                  'codigoPostal',
-                  'Código postal',
-                  keyboard: TextInputType.number,
-                  validator: ClienteValidators.postalCode,
                 ),
                 _catalog('pais', 'País', _catalogs?.countries),
               ]),

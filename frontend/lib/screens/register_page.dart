@@ -5,12 +5,14 @@ import '../models/login_session.dart';
 import '../services/auth_api_service.dart';
 import '../services/admin_api_service.dart';
 import '../services/payment_api_service.dart';
+import '../services/postal_code_service.dart';
 import '../theme.dart';
 import '../utils/date_only.dart';
 import '../utils/display_format.dart';
 import '../validation/cliente_validators.dart';
 import '../validation/input_filters.dart';
 import '../widgets/paper_background.dart';
+import '../widgets/postal_code_lookup.dart';
 import '../widgets/responsive.dart';
 import '../widgets/status_message.dart';
 
@@ -37,7 +39,7 @@ class RegisterPage extends StatefulWidget {
   State<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage> {
+class _RegisterPageState extends State<RegisterPage> with PostalCodeLookup {
   static const _stepNames = [
     'Datos personales',
     'Contacto y domicilio',
@@ -89,6 +91,13 @@ class _RegisterPageState extends State<RegisterPage> {
     }
     setState(() => _catalogs = catalogs);
   }
+
+  @override
+  TextEditingController addressController(String key) => _controller(key);
+
+  @override
+  Future<PostalCode?> findPostal(String code) =>
+      widget.authApi.postalCode(code);
 
   TextEditingController _controller(String key) =>
       _controllers.putIfAbsent(key, TextEditingController.new);
@@ -303,11 +312,14 @@ class _RegisterPageState extends State<RegisterPage> {
     bool secret = false,
     bool uppercase = false,
     TextCapitalization capitalization = TextCapitalization.words,
+    String? helper,
+    ValueChanged<String>? onChanged,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
     child: TextFormField(
       key: ValueKey(key),
       controller: _controller(key),
+      onChanged: onChanged,
       enabled: !_loading && !(_editing && (key == 'curp' || key == 'rfc')),
       obscureText: secret && _obscurePassword,
       keyboardType: keyboard,
@@ -324,6 +336,8 @@ class _RegisterPageState extends State<RegisterPage> {
             ],
       decoration: InputDecoration(
         labelText: label,
+        helperText: helper,
+        helperMaxLines: 2,
         suffixIcon: key == 'contrasena' || key == 'confirmarContrasena'
             ? IconButton(
                 tooltip: _obscurePassword
@@ -388,6 +402,8 @@ class _RegisterPageState extends State<RegisterPage> {
     }
     final current = _text(key);
     return Padding(
+      // Otra lista de opciones es otro campo: no conserva la elección anterior.
+      key: ObjectKey(options),
       padding: const EdgeInsets.only(bottom: 16),
       child: DropdownButtonFormField<String>(
         key: ValueKey(key),
@@ -406,6 +422,8 @@ class _RegisterPageState extends State<RegisterPage> {
         validator: (value) => value == null ? 'Elige una opción' : null,
         onChanged: _loading
             ? null
+            : key == 'colonia'
+            ? chooseNeighborhood
             : (value) => _controller(key).text = value ?? '',
       ),
     );
@@ -560,6 +578,19 @@ class _RegisterPageState extends State<RegisterPage> {
       ),
     ],
     [
+      _field(
+        'codigoPostal',
+        'Código postal',
+        keyboard: TextInputType.number,
+        capitalization: TextCapitalization.none,
+        max: 5,
+        validator: ClienteValidators.postalCode,
+        helper: postalHint,
+        onChanged: onPostalCodeChanged,
+      ),
+      _catalogField('colonia', 'Colonia', neighborhoods),
+      _field('municipio', 'Municipio', max: 60),
+      _field('estado', 'Estado', max: 40),
       _field('calle', 'Calle'),
       _field('numeroExterior', 'Número exterior', max: 10),
       _field(
@@ -567,16 +598,6 @@ class _RegisterPageState extends State<RegisterPage> {
         'Número interior (opcional)',
         max: 10,
         optional: true,
-      ),
-      _field('colonia', 'Colonia'),
-      _field('municipio', 'Municipio', max: 60),
-      _field('estado', 'Estado', max: 40),
-      _field(
-        'codigoPostal',
-        'Código postal',
-        keyboard: TextInputType.number,
-        capitalization: TextCapitalization.none,
-        validator: ClienteValidators.postalCode,
       ),
       _catalogField('pais', 'País', _catalogs?.countries, max: 60),
     ],

@@ -1,4 +1,5 @@
 import 'payment_api_service.dart';
+import 'postal_code_service.dart';
 
 /// Países y ocupaciones para editar los datos propios.
 typedef ProfileCatalogs = ({List<String> countries, List<String> occupations});
@@ -22,6 +23,9 @@ class ProfileApiService {
   /// El servidor conserva identidad y correo aunque se enviaran.
   Future<Map<String, dynamic>> updateMyData(Map<String, dynamic> data) =>
       api.update('/api/clientes/mis-datos', data);
+
+  Future<PostalCode?> postalCode(String code) =>
+      findPostalCode(api.client, code, baseUrl: api.base);
 
   /// Null si no cargan: el formulario usa texto y el servidor valida igual.
   Future<ProfileCatalogs?> catalogs() async {
