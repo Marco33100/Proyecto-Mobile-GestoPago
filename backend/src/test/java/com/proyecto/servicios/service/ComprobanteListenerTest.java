@@ -11,6 +11,7 @@ import com.proyecto.servicios.model.pago.PagoCerradoEvent;
 import com.proyecto.servicios.model.pago.PagoDtos.PagoResponse;
 import com.proyecto.servicios.repositorys.sf.UserRepository;
 import com.proyecto.servicios.service.Impl.ComprobanteListener;
+import com.proyecto.servicios.service.Impl.CorreoService;
 import com.proyecto.servicios.service.Impl.PagoLedger;
 import feign.Feign;
 import feign.Response;
@@ -150,7 +151,8 @@ class ComprobanteListenerTest {
     }
 
     private ComprobanteListener listener(String clave) {
-        return new ComprobanteListener(pagos, usuarios, brevo, new PagoProperties(), clave, "remitente@example.com", "Gestopago");
+        return new ComprobanteListener(pagos, usuarios,
+                new CorreoService(brevo, clave, "remitente@example.com", "Gestopago"), new PagoProperties());
     }
 
     private PagoResponse pago(String estado, String autorizacion, String pin, String leyenda) {

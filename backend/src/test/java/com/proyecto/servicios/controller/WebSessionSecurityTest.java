@@ -78,7 +78,7 @@ class WebSessionSecurityTest {
                 userId, "uno@example.com", "uno", "Marco Martinez", RolUsuario.CLIENTE);
         loginService = mock(com.proyecto.servicios.service.LoginSegundoFactorService.class);
         when(loginService.iniciar(any())).thenReturn(new com.proyecto.servicios.model.auth.LoginDesafioResponse(
-                "desafio-firmado", true, Instant.now().plusSeconds(300), null));
+                "desafio-firmado", true, Instant.now().plusSeconds(300), null, false));
         when(loginService.verificar(any(), any())).thenReturn(new LoginResponse(
                 "jwt-emitido", "Bearer", Instant.now().plusSeconds(3600), perfil));
         when(auth.perfilActual(any())).thenReturn(perfil);
@@ -139,6 +139,23 @@ class WebSessionSecurityTest {
                 .andExpect(jsonPath("mensaje").value(containsString("app movil")))
                 .andExpect(jsonPath("datos.plataforma").value("MOVIL"))
                 .andExpect(jsonPath("datos.iniciadaEn").exists());
+    }
+
+    @Test
+    void confirmarCorreoEsPublicoSinCsrfYValidaElFormato() throws Exception {
+        when(loginService.verificarCorreo(any())).thenReturn(new com.proyecto.servicios.model.auth.LoginDesafioResponse(
+                "d2", true, Instant.parse("2030-01-01T00:00:00Z"), null, false));
+        mvc.perform(post("/api/auth/login/verificar-correo").contentType("application/json")
+                        .content("{\"desafio\":\"d\",\"codigo\":\"123456\"}"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("datos.desafio").value("d2")).andExpect(jsonPath("datos.correoPorVerificar").value(false));
+        for (String cuerpo : java.util.List.of("{\"desafio\":\"d\"}", "{\"desafio\":\"d\",\"codigo\":\"12a456\"}", "{\"codigo\":\"123456\"}"))
+            mvc.perform(post("/api/auth/login/verificar-correo").contentType("application/json").content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        when(loginService.verificarCorreo(any())).thenThrow(new com.proyecto.servicios.exception.auth.CodigoCorreoInvalidoException());
+        mvc.perform(post("/api/auth/login/verificar-correo").contentType("application/json").accept("application/json")
+                        .content("{\"desafio\":\"d\",\"codigo\":\"123456\"}"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("mensaje").value(containsString("ya vencio")));
     }
 
     @Test

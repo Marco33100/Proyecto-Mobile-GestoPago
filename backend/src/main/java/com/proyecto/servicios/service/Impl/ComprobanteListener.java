@@ -1,15 +1,12 @@
 package com.proyecto.servicios.service.Impl;
 
-import com.proyecto.servicios.client.BrevoClient;
 import com.proyecto.servicios.config.PagoProperties;
-import com.proyecto.servicios.model.pago.CorreoRequest;
 import com.proyecto.servicios.model.pago.PagoCerradoEvent;
 import com.proyecto.servicios.model.pago.PagoDtos.PagoResponse;
 import com.proyecto.servicios.repositorys.sf.UserRepository;
 import com.proyecto.servicios.support.CorreoPlantilla;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -19,7 +16,6 @@ import org.springframework.web.util.HtmlUtils;
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 
 /** Manda el ticket al correo del cliente cuando su pago queda aplicado o rechazado. */
@@ -31,24 +27,15 @@ public class ComprobanteListener {
     private record Ticket(String titulo, String descripcion, String icono, String fondo, String borde, String color) { }
     private final PagoLedger pagos;
     private final UserRepository usuarios;
-    private final BrevoClient brevo;
+    private final CorreoService correos;
     private final PagoProperties properties;
-    private final String apiKey;
-    private final String remitente;
-    private final String nombreRemitente;
 
     @Autowired
-    public ComprobanteListener(PagoLedger pagos, UserRepository usuarios, BrevoClient brevo,
-                               PagoProperties properties, @Value("${brevo.api-key:}") String apiKey,
-                               @Value("${brevo.sender-email:}") String remitente,
-                               @Value("${brevo.sender-name:}") String nombreRemitente) {
+    public ComprobanteListener(PagoLedger pagos, UserRepository usuarios, CorreoService correos, PagoProperties properties) {
         this.pagos = pagos;
         this.usuarios = usuarios;
-        this.brevo = brevo;
+        this.correos = correos;
         this.properties = properties;
-        this.apiKey = apiKey.trim();
-        this.remitente = remitente.trim();
-        this.nombreRemitente = nombreRemitente.trim();
     }
 
     // shortcut: sin cola persistente ni reintentos; si Brevo falla o el servidor se apaga, ese correo se pierde.
@@ -56,7 +43,7 @@ public class ComprobanteListener {
     @Async("correoExecutor")
     @TransactionalEventListener
     public void enviar(PagoCerradoEvent evento) {
-        if (apiKey.isEmpty() || remitente.isEmpty()) {
+        if (!correos.configurado()) {
             log.warn("Comprobante no enviado: falta configurar BREVO_API_KEY o BREVO_SENDER_EMAIL");
             return;
         }
@@ -64,10 +51,8 @@ public class ComprobanteListener {
             String correo = usuarios.findById(evento.usuarioId()).orElseThrow().getEmail();
             PagoResponse pago = pagos.consultar(evento.pagoId(), evento.usuarioId());
             Ticket ticket = ticket("APLICADO".equals(pago.estado()));
-            brevo.enviar(apiKey, new CorreoRequest(new CorreoRequest.Remitente(nombreRemitente, remitente),
-                    List.of(new CorreoRequest.Destinatario(correo)), ticket.titulo(), html(pago, ticket)));
+            correos.enviar(correo, ticket.titulo(), html(pago, ticket));
         } catch (RuntimeException exception) {
-            // Solo la clase: un error de encabezado invalido puede traer la clave en su mensaje.
             log.warn("Comprobante no enviado: {}", exception.getClass().getSimpleName());
         }
     }

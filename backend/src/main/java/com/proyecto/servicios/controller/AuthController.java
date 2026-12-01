@@ -4,6 +4,7 @@ import com.proyecto.servicios.config.WebSessionCookies;
 import com.proyecto.servicios.entity.sf.PlataformaSesion;
 import com.proyecto.servicios.model.auth.LoginDesafioResponse;
 import com.proyecto.servicios.model.auth.LoginRequest;
+import com.proyecto.servicios.model.auth.VerificarCorreoRequest;
 import com.proyecto.servicios.model.auth.VerificarLoginRequest;
 import com.proyecto.servicios.service.LoginSegundoFactorService;
 import com.proyecto.servicios.model.auth.LoginResponse;
@@ -57,7 +58,8 @@ public class AuthController {
     @PostMapping("/login")
     @Operation(summary = "Paso 1: valida la contrasena y entrega un desafio de segundo factor",
             description = "No emite sesion. Si el usuario no tiene autenticador, incluye la clave y la URI "
-                    + "otpauth para vincularlo. El desafio vence en 5 minutos.")
+                    + "otpauth para vincularlo. El desafio vence en 5 minutos. Con correoPorVerificar=true se mando un "
+                    + "codigo al correo y sigue /login/verificar-correo.")
     public ResponseEntity<GenericResponse<LoginDesafioResponse>> login(@Valid @RequestBody LoginRequest request) {
         loginAttemptLimiter.checkAccount(request.email());
         LoginDesafioResponse desafio = loginService.iniciar(request);
@@ -65,6 +67,17 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(GenericResponse.exito("Contrasena verificada. Falta el segundo factor", desafio));
+    }
+
+    @PostMapping("/login/verificar-correo")
+    @Operation(summary = "Confirma el correo de una cuenta nueva y entrega el desafio de segundo factor",
+            description = "Codigo de 6 digitos enviado al correo; vence en 10 minutos, un solo uso y 5 intentos "
+                    + "cada 5 minutos. 401 si no es correcto o vencio.")
+    public ResponseEntity<GenericResponse<LoginDesafioResponse>> verificarCorreo(
+            @Valid @RequestBody VerificarCorreoRequest request) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(GenericResponse.exito("Correo confirmado. Falta el segundo factor", loginService.verificarCorreo(request)));
     }
 
     @PostMapping("/login/verificar")

@@ -207,7 +207,8 @@ La lista completa con esquemas está en **Swagger** (`/swagger-ui/index.html`).
 
 | Método | Endpoint | Rol | Uso |
 | --- | --- | --- | --- |
-| POST | `/api/auth/login` | Público | Paso 1: contraseña → desafío 2FA |
+| POST | `/api/auth/login` | Público | Paso 1: contraseña → desafío 2FA. Con `correoPorVerificar: true` (cuenta nueva) manda un código al correo |
+| POST | `/api/auth/login/verificar-correo` | Público | Cuenta nueva: código de 6 dígitos del correo → desafío 2FA. **401** si no es correcto o venció, **429** con más de 5 intentos en 5 minutos |
 | POST | `/api/auth/login/verificar` | Público | Paso 2: código TOTP → sesión |
 | GET | `/api/auth/sesion` | Autenticado | Perfil de la sesión vigente (y revisión periódica) |
 | POST | `/api/auth/logout` | Autenticado | Cerrar sesión |
@@ -592,7 +593,7 @@ El backend se despliega en **Render** con el perfil `render`
 | `GESTOPAGO_AUTH_ENABLED`, `GESTOPAGO_AUTH_ID_DISTRIBUIDOR`, `GESTOPAGO_AUTH_CODIGO_DISPOSITIVO`, `GESTOPAGO_AUTH_PASSWORD` | Autenticación automática con Gesto Pago |
 | `PRODUCT_SERVICE_API_KEY` | API Key del proveedor |
 | `GESTOPAGO_PAYMENTS_ENABLED`, `GESTOPAGO_CRYPTO_SECRET_KEY`, `GESTOPAGO_CRYPTO_IV` | Activar pagos y cifrado exigido por el proveedor |
-| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Ticket por correo, automático al aplicarse o rechazarse un pago, con la API de Brevo (Render bloquea SMTP en el plan gratuito). El remitente debe estar verificado en Brevo. Sin clave o remitente, solo falla el envío |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Ticket por correo, automático al aplicarse o rechazarse un pago, con la API de Brevo (Render bloquea SMTP en el plan gratuito). El remitente debe estar verificado en Brevo. También manda el código que confirma el correo de las cuentas nuevas. Sin clave o remitente no se envían tickets **ni se pide confirmar el correo** |
 | `WEB_ALLOWED_ORIGINS`, `WEB_SESSION_COOKIE_SAME_SITE` | Origen de la app web y política de la cookie (`None` si web y API están en sitios distintos) |
 
 Detrás del proxy de Render, `server.forward-headers-strategy=native` permite que el límite de login use la

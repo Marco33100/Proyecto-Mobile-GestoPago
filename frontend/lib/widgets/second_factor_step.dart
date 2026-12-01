@@ -209,6 +209,134 @@ class _SecondFactorStepState extends State<SecondFactorStep> {
   }
 }
 
+/// Solo en el primer inicio de sesión: confirma el correo con el código que se
+/// le envió, antes del autenticador.
+class EmailCodeStep extends StatefulWidget {
+  const EmailCodeStep({
+    super.key,
+    required this.email,
+    required this.busy,
+    required this.onVerify,
+    required this.onCancel,
+    this.error,
+  });
+
+  final String email;
+  final bool busy;
+  final String? error;
+  final Future<void> Function(String code) onVerify;
+  final VoidCallback onCancel;
+
+  @override
+  State<EmailCodeStep> createState() => _EmailCodeStepState();
+}
+
+class _EmailCodeStepState extends State<EmailCodeStep> {
+  final _code = TextEditingController();
+  String? _localError;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (widget.busy) return;
+    final value = _code.text;
+    if (!_codePattern.hasMatch(value)) {
+      setState(() => _localError = 'Escribe los seis dígitos del código.');
+      return;
+    }
+    setState(() => _localError = null);
+    widget.onVerify(value);
+    _code.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final error = _localError ?? widget.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(
+          child: IconBadge(
+            icon: Icons.mark_email_unread_outlined,
+            size: 64,
+            background: terracottaSoft,
+            foreground: terracotta,
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        Semantics(
+          header: true,
+          child: Text(
+            'Confirma tu correo',
+            textAlign: TextAlign.center,
+            style: textTheme.headlineMedium,
+          ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          'Enviamos un código de 6 dígitos a ${widget.email}. Vence en 10 '
+          'minutos. Si no lo ves, revisa tu correo no deseado.',
+          textAlign: TextAlign.center,
+          style: textTheme.bodyLarge,
+        ),
+        const SizedBox(height: AppSpace.xl),
+        TextField(
+          key: const ValueKey('email-code'),
+          controller: _code,
+          enabled: !widget.busy,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ],
+          style: textTheme.headlineSmall?.copyWith(letterSpacing: 8),
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          decoration: const InputDecoration(
+            labelText: 'Código de 6 dígitos',
+            hintText: '000000',
+          ),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: AppSpace.lg),
+          StatusMessage(
+            message: error,
+            icon: Icons.error_outline_rounded,
+            tone: StatusTone.error,
+          ),
+        ],
+        const SizedBox(height: AppSpace.xl),
+        FilledButton(
+          style: _pill(),
+          onPressed: widget.busy ? null : _submit,
+          child: widget.busy
+              ? const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: warmSurface,
+                  ),
+                )
+              : const Text('Confirmar correo'),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        TextButton(
+          onPressed: widget.busy ? null : widget.onCancel,
+          child: const Text('¿No llegó? Vuelve a iniciar sesión'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Instrucciones, QR y clave para vincular el autenticador.
 class _EnrollmentGuide extends StatelessWidget {
   const _EnrollmentGuide({required this.challenge});

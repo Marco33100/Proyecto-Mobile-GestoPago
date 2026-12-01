@@ -13,8 +13,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +31,7 @@ public class JwtTokenService {
     private static final String CLAIM_IDENTIFIER = "identifier";
     private static final String CLAIM_PURPOSE = "purpose";
     private static final String PURPOSE_LOGIN_2FA = "login-2fa";
+    private static final String PURPOSE_EMAIL = "verificar-correo";
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final SecretKey signingKey;
@@ -86,6 +90,28 @@ public class JwtTokenService {
      * sesion (no lleva email/identifier y {@link #validate} lo rechaza) y vence en minutos.
      */
     public TokenResult generateLoginChallenge(UUID userId, UUID challengeId, Duration validity) {
+        return challenge(PURPOSE_LOGIN_2FA, userId, challengeId, validity);
+    }
+
+    /** Prueba la contrasena, pero el correo falta de confirmar: no sirve para el segundo factor ni como sesion. */
+    public TokenResult generateEmailChallenge(UUID userId, UUID challengeId, Duration validity) {
+        return challenge(PURPOSE_EMAIL, userId, challengeId, validity);
+    }
+
+    /** Codigo de 6 digitos ligado al desafio y al correo; solo el servidor puede calcularlo. */
+    public String emailCode(LoginChallenge challenge, String email) {
+        try {
+            Mac mac = Mac.getInstance(signingKey.getAlgorithm());
+            mac.init(signingKey);
+            byte[] hash = mac.doFinal((PURPOSE_EMAIL + "|" + challenge.userId() + "|" + challenge.challengeId() + "|" + email)
+                    .getBytes(StandardCharsets.UTF_8));
+            return String.format("%06d", Long.remainderUnsigned(ByteBuffer.wrap(hash).getLong(), 1_000_000));
+        } catch (GeneralSecurityException exception) {
+            throw new IllegalStateException("No fue posible generar el codigo", exception);
+        }
+    }
+
+    private TokenResult challenge(String purpose, UUID userId, UUID challengeId, Duration validity) {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(validity);
         String token = Jwts.builder()
@@ -94,7 +120,7 @@ public class JwtTokenService {
                 .issuer(issuer)
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(expiresAt))
-                .claim(CLAIM_PURPOSE, PURPOSE_LOGIN_2FA)
+                .claim(CLAIM_PURPOSE, purpose)
                 .signWith(signingKey)
                 .compact();
         return new TokenResult(token, expiresAt);
@@ -102,8 +128,16 @@ public class JwtTokenService {
 
     /** Devuelve usuario y desafio; lanza JwtException si el token no es un desafio vigente. */
     public LoginChallenge validateLoginChallenge(String token) {
+        return validateChallenge(PURPOSE_LOGIN_2FA, token);
+    }
+
+    public LoginChallenge validateEmailChallenge(String token) {
+        return validateChallenge(PURPOSE_EMAIL, token);
+    }
+
+    private LoginChallenge validateChallenge(String purpose, String token) {
         Claims claims = parser.parseSignedClaims(token).getPayload();
-        if (!PURPOSE_LOGIN_2FA.equals(claims.get(CLAIM_PURPOSE, String.class))
+        if (!purpose.equals(claims.get(CLAIM_PURPOSE, String.class))
                 || claims.getExpiration() == null || claims.getId() == null) {
             throw new MalformedJwtException("El token no es un desafio de inicio de sesion");
         }

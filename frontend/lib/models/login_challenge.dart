@@ -9,6 +9,7 @@ class LoginChallenge {
     required this.expiresAt,
     this.secret,
     this.otpauthUri,
+    this.emailPending = false,
   });
 
   /// Desafío firmado que se envía al verificar. No es una sesión.
@@ -17,6 +18,9 @@ class LoginChallenge {
   /// `false`: el usuario debe vincular su autenticador ahora.
   final bool configured;
   final DateTime expiresAt;
+
+  /// Cuenta nueva: antes del autenticador falta el código enviado al correo.
+  final bool emailPending;
 
   /// Clave y URI para vincular el autenticador (solo si no está configurado).
   final String? secret;
@@ -29,10 +33,11 @@ class LoginChallenge {
     if (token is! String || token.isEmpty || configured is! bool) {
       throw const FormatException('La respuesta no contiene el desafío');
     }
+    final emailPending = json['correoPorVerificar'] == true;
     final setup = json['configuracion'];
     final secret = setup is Map ? setup['secreto'] : null;
     final uri = setup is Map ? setup['uri'] : null;
-    if (!configured && (secret is! String || uri is! String)) {
+    if (!emailPending && !configured && (secret is! String || uri is! String)) {
       throw const FormatException('Falta la configuración del autenticador');
     }
     return LoginChallenge(
@@ -42,6 +47,7 @@ class LoginChallenge {
           expiresAt ?? DateTime.now().toUtc().add(const Duration(minutes: 5)),
       secret: secret as String?,
       otpauthUri: uri as String?,
+      emailPending: emailPending,
     );
   }
 }

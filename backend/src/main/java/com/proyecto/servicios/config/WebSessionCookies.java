@@ -23,7 +23,8 @@ public class WebSessionCookies {
     /** Pasos del inicio de sesion: publicos, sin JWT previo y sin CSRF. */
     // POST publicos sin sesion: sin JWT ni CSRF y con limite de intentos por IP.
     public static final Set<String> LOGIN_PATHS = Set.of(
-            "/api/auth/login", "/api/auth/login/verificar", "/api/clientes/registro");
+            "/api/auth/login", "/api/auth/login/verificar", "/api/auth/login/verificar-correo",
+            "/api/clientes/registro");
     private static final Set<String> SAFE_METHODS = Set.of(
             HttpMethod.GET.name(), HttpMethod.HEAD.name(),
             HttpMethod.OPTIONS.name(), HttpMethod.TRACE.name());

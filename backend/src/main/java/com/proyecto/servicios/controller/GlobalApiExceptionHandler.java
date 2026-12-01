@@ -62,6 +62,18 @@ public class GlobalApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "El codigo no es correcto o la verificacion vencio. Revisa tu autenticador.", new HttpHeaders());
     }
 
+    @ExceptionHandler(com.proyecto.servicios.exception.auth.CodigoCorreoInvalidoException.class)
+    ResponseEntity<Object> codigoCorreoInvalido(HttpServletRequest request) {
+        return response(HttpStatus.UNAUTHORIZED,
+                "El codigo no es correcto o ya vencio. Vuelve a iniciar sesion para recibir otro.", new HttpHeaders());
+    }
+
+    @ExceptionHandler(com.proyecto.servicios.exception.auth.CorreoNoEnviadoException.class)
+    ResponseEntity<Object> correoNoEnviado(HttpServletRequest request) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE,
+                "No fue posible enviar el codigo a tu correo. Intentalo mas tarde.", new HttpHeaders());
+    }
+
     @ExceptionHandler(com.proyecto.servicios.exception.auth.SesionActivaException.class)
     ResponseEntity<Object> sesionActiva(com.proyecto.servicios.exception.auth.SesionActivaException exception) {
         var sesion = exception.getSesion();

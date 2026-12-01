@@ -5,19 +5,24 @@ import com.proyecto.servicios.entity.sf.SegundoFactorEntity;
 import com.proyecto.servicios.exception.auth.SesionActivaException;
 import com.proyecto.servicios.entity.sf.UserEntity;
 import com.proyecto.servicios.exception.auth.AuthPersistenceException;
+import com.proyecto.servicios.exception.auth.CodigoCorreoInvalidoException;
 import com.proyecto.servicios.exception.auth.CodigoSegundoFactorInvalidoException;
+import com.proyecto.servicios.exception.auth.CorreoNoEnviadoException;
 import com.proyecto.servicios.exception.auth.SegundoFactorNoDisponibleException;
 import com.proyecto.servicios.exception.auth.UsuarioInactivoException;
 import com.proyecto.servicios.model.auth.LoginDesafioResponse;
 import com.proyecto.servicios.model.auth.LoginRequest;
 import com.proyecto.servicios.model.auth.LoginResponse;
+import com.proyecto.servicios.model.auth.VerificarCorreoRequest;
 import com.proyecto.servicios.model.auth.VerificarLoginRequest;
 import com.proyecto.servicios.repositorys.sf.SegundoFactorRepository;
 import com.proyecto.servicios.repositorys.sf.UserRepository;
 import com.proyecto.servicios.service.AuthService;
 import com.proyecto.servicios.service.JwtTokenService;
 import com.proyecto.servicios.service.LoginSegundoFactorService;
+import com.proyecto.servicios.support.CorreoPlantilla;
 import io.jsonwebtoken.JwtException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -28,6 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -41,10 +47,12 @@ import java.util.UUID;
  * secretos cifrados, codigos de recuperacion, limite de 5 intentos y bloqueo de 5 minutos.
  * Un usuario sin autenticador lo vincula durante el inicio de sesion; nadie entra sin el.
  */
+@Slf4j
 @Service
 @ConditionalOnProperty(name = "app.database.enabled", havingValue = "true")
 public class LoginSegundoFactorServiceImpl implements LoginSegundoFactorService {
     static final Duration VIGENCIA_DESAFIO = Duration.ofMinutes(5);
+    static final Duration VIGENCIA_CORREO = Duration.ofMinutes(10);
 
     private final AuthService authService;
     private final UserRepository users;
@@ -53,12 +61,15 @@ public class LoginSegundoFactorServiceImpl implements LoginSegundoFactorService 
     private final TotpSecrets secrets;
     private final TotpAuthorization authorization;
     private final JwtTokenService jwt;
+    private final CorreoService correos;
+    private final LoginAttemptLimiter limiter;
     private final TransactionTemplate tx;
 
     @Autowired
     public LoginSegundoFactorServiceImpl(AuthService authService, UserRepository users,
                                          SegundoFactorRepository factors, TotpCodes codes, TotpSecrets secrets,
                                          TotpAuthorization authorization, JwtTokenService jwt,
+                                         CorreoService correos, LoginAttemptLimiter limiter,
                                          @Qualifier("sfTransactionManager") PlatformTransactionManager manager) {
         this.authService = authService;
         this.users = users;
@@ -67,6 +78,8 @@ public class LoginSegundoFactorServiceImpl implements LoginSegundoFactorService 
         this.secrets = secrets;
         this.authorization = authorization;
         this.jwt = jwt;
+        this.correos = correos;
+        this.limiter = limiter;
         this.tx = new TransactionTemplate(manager);
     }
 
@@ -74,6 +87,74 @@ public class LoginSegundoFactorServiceImpl implements LoginSegundoFactorService 
     public LoginDesafioResponse iniciar(LoginRequest request) {
         requireSecrets();
         UserEntity user = authService.verificarCredenciales(request);
+        // Sin Brevo configurado no hay como mandar el codigo: no se pide, o nadie nuevo podria entrar.
+        if (!user.isEmailVerified() && correos.configurado()) {
+            return desafioCorreo(user);
+        }
+        return desafioSegundoFactor(user);
+    }
+
+    private LoginDesafioResponse desafioCorreo(UserEntity user) {
+        // shortcut: hasta 5 codigos cada 5 minutos por cuenta, sin tope diario; agregarlo si agotan los 300 de Brevo.
+        limiter.checkAccount("correo-codigo:" + user.getId());
+        var challenge = new JwtTokenService.LoginChallenge(user.getId(), UUID.randomUUID());
+        try {
+            correos.enviar(user.getEmail(), "Confirma tu correo en Gestopago",
+                    htmlCodigo(jwt.emailCode(challenge, user.getEmail())));
+        } catch (RuntimeException exception) {
+            log.warn("Codigo de correo no enviado: {}", exception.getClass().getSimpleName());
+            throw new CorreoNoEnviadoException();
+        }
+        var desafio = jwt.generateEmailChallenge(challenge.userId(), challenge.challengeId(), VIGENCIA_CORREO);
+        return new LoginDesafioResponse(desafio.value(), false, desafio.expiresAt(), null, true);
+    }
+
+    private static String htmlCodigo(String codigo) {
+        return CorreoPlantilla.pagina("Confirma tu correo", """
+                <div style="%spadding:28px 20px;text-align:center">
+                <div style="font-size:24px;line-height:32px;font-weight:700">Confirma tu correo</div>
+                <div style="padding-top:8px;font-size:15px;line-height:22px">Escribe este código en Gestopago para entrar a tu cuenta.</div>
+                <div style="margin:20px 0;padding:16px;background:#e7e7d8;border-radius:18px;font-size:36px;line-height:44px;\
+                font-weight:700;letter-spacing:10px">%s</div>
+                <div style="font-size:14px;line-height:20px;color:%s">Vence en %d minutos.</div></div>
+                """.formatted(CorreoPlantilla.TARJETA, codigo, CorreoPlantilla.TINTA_SUAVE, VIGENCIA_CORREO.toMinutes()),
+                "No compartas este código. Si no creaste una cuenta en Gestopago, ignora este correo.");
+    }
+
+    @Override
+    public LoginDesafioResponse verificarCorreo(VerificarCorreoRequest request) {
+        requireSecrets();
+        JwtTokenService.LoginChallenge challenge;
+        try {
+            challenge = jwt.validateEmailChallenge(request.desafio());
+        } catch (JwtException | IllegalArgumentException exception) {
+            throw new CodigoCorreoInvalidoException();
+        }
+        limiter.checkAccount("correo-intento:" + challenge.userId());
+        try {
+            UserEntity user = tx.execute(status -> confirmarCorreo(challenge, request.codigo()));
+            return desafioSegundoFactor(user);
+        } catch (DataAccessException exception) {
+            throw new AuthPersistenceException("El servicio de autenticacion no esta disponible", exception);
+        }
+    }
+
+    private UserEntity confirmarCorreo(JwtTokenService.LoginChallenge challenge, String codigo) {
+        UserEntity user = users.bloquearUsuarioDeSesion(challenge.userId()).orElseThrow(CodigoCorreoInvalidoException::new);
+        if (!user.isEnabled() || (user.getCliente() != null && !user.getCliente().isActivo())) {
+            throw new UsuarioInactivoException();
+        }
+        // Ligado al correo actual: si un ejecutivo lo cambio, el codigo anterior no confirma el nuevo. Un solo uso.
+        boolean correcto = MessageDigest.isEqual(jwt.emailCode(challenge, user.getEmail()).getBytes(StandardCharsets.UTF_8),
+                codigo.getBytes(StandardCharsets.UTF_8));
+        if (!correcto || user.isEmailVerified()) {
+            throw new CodigoCorreoInvalidoException();
+        }
+        user.verificarCorreo();
+        return users.saveAndFlush(user);
+    }
+
+    private LoginDesafioResponse desafioSegundoFactor(UserEntity user) {
         UUID challengeId = UUID.randomUUID();
         try {
             LoginDesafioResponse.Configuracion configuracion = tx.execute(status -> {
@@ -96,7 +177,7 @@ public class LoginSegundoFactorServiceImpl implements LoginSegundoFactorService 
             JwtTokenService.TokenResult desafio =
                     jwt.generateLoginChallenge(user.getId(), challengeId, VIGENCIA_DESAFIO);
             return new LoginDesafioResponse(desafio.value(), configuracion == null, desafio.expiresAt(),
-                    configuracion);
+                    configuracion, false);
         } catch (DataAccessException exception) {
             throw new AuthPersistenceException("El servicio de autenticacion no esta disponible", exception);
         }

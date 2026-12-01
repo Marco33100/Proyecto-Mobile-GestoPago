@@ -95,6 +95,18 @@ class AuthApiService {
     parse: LoginChallenge.fromJson,
   );
 
+  /// Cuenta nueva: confirma el correo y devuelve el desafío del autenticador.
+  Future<LoginChallenge> verifyEmail({
+    required LoginChallenge challenge,
+    required String code,
+  }) => _post(
+    path: '/api/auth/login/verificar-correo',
+    payload: {'desafio': challenge.token, 'codigo': code},
+    timeout: requestTimeout,
+    successStatuses: const {200},
+    parse: LoginChallenge.fromJson,
+  );
+
   /// Paso 2: verifica el código del autenticador (o uno de recuperación) y
   /// crea la sesión. En web la sesión llega en una cookie HttpOnly.
   ///

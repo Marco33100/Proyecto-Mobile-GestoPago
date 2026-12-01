@@ -85,6 +85,67 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('cuenta nueva confirma su correo antes del autenticador', (
+    tester,
+  ) async {
+    await pumpLogin(tester, (request) async {
+      final body = jsonDecode(request.body) as Map;
+      switch (request.url.path) {
+        case '/api/auth/login':
+          return _ok({
+            'desafio': 'correo',
+            'segundoFactorConfigurado': false,
+            'venceEn': '2030-01-01T00:10:00Z',
+            'correoPorVerificar': true,
+          });
+        case '/api/auth/login/verificar-correo':
+          expect(body['desafio'], 'correo');
+          if (body['codigo'] != '654321') {
+            return http.Response(
+              jsonEncode({
+                'codigo': 2,
+                'mensaje': 'El codigo no es correcto o ya vencio.',
+              }),
+              401,
+            );
+          }
+          return _ok({
+            'desafio': 'd',
+            'segundoFactorConfigurado': true,
+            'venceEn': '2030-01-01T00:05:00Z',
+            'correoPorVerificar': false,
+          });
+      }
+      expect(body, {'desafio': 'd', 'codigo': '123456'});
+      return _ok(_session());
+    });
+    await enterCredentials(tester);
+    expect(find.text('Confirma tu correo'), findsOneWidget);
+    expect(find.textContaining('ana@example.com'), findsOneWidget);
+    expect(find.text('Verificación en dos pasos'), findsNothing);
+
+    final code = find.byKey(const ValueKey('email-code'));
+    await tester.enterText(code, '12');
+    await tapVisible(tester, find.text('Confirmar correo'));
+    expect(find.textContaining('seis dígitos'), findsOneWidget);
+    expect(paths, ['/api/auth/login']);
+
+    await tester.enterText(code, '111111');
+    await tapVisible(tester, find.text('Confirmar correo'));
+    expect(find.textContaining('no es correcto'), findsOneWidget);
+
+    await tester.enterText(code, '654321');
+    await tapVisible(tester, find.text('Confirmar correo'));
+    expect(find.text('Verificación en dos pasos'), findsOneWidget);
+    expect(find.textContaining('no es correcto'), findsNothing);
+    expect(authenticated, isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('totp-code')), '123456');
+    await tapVisible(tester, find.text('Verificar'));
+    expect(authenticated?.accessToken, 'jwt-sesion');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('con autenticador pide el codigo y solo entonces entra', (
     tester,
   ) async {

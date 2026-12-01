@@ -16,6 +16,15 @@ Clientes y ejecutivos inician sesión en dos pasos. Se usa la **misma app autent
 
 Un usuario sin autenticador lo vincula durante el inicio de sesión: nadie entra sin segundo factor.
 
+## Confirmar el correo (solo el primer inicio de sesión)
+
+Las cuentas creadas por registro propio o por un ejecutivo nacen con `app_users.email_verified = false`; las anteriores quedaron como verificadas. Con la contraseña correcta:
+
+1. `/api/auth/login` manda un código de 6 dígitos al correo y responde `correoPorVerificar: true` con un desafío `purpose=verificar-correo` de 10 minutos. Aún no entrega la clave del autenticador.
+2. `POST /api/auth/login/verificar-correo` `{desafio, codigo}` marca el correo como verificado y responde el desafío normal del segundo factor.
+
+El código se calcula con HMAC a partir del desafío y del correo: no se guarda, sirve una vez y no confirma otro correo. Límites por cuenta: 5 intentos y 5 envíos cada 5 minutos. Para recibir otro se vuelve a iniciar sesión. Si un ejecutivo cambia el correo del cliente, se vuelve a pedir. Si Brevo falla responde **503** y no se entra; sin Brevo configurado no se pide.
+
 ## Una sola sesión activa (web o móvil)
 
 Cada usuario tiene una sola sesión vigente (`user_sessions`, una fila por usuario, con su `plataforma`: `WEB` si el login llegó con `X-Auth-Mode: cookie`, `MOVIL` si no).

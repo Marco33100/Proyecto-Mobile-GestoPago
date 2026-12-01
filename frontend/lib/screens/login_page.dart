@@ -92,6 +92,27 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// Solo cuentas nuevas: código que llegó al correo.
+  Future<void> _verifyEmail(String code) async {
+    final challenge = _challenge;
+    if (_loading || challenge == null) return;
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
+      final next = await widget.authApi.verifyEmail(
+        challenge: challenge,
+        code: code,
+      );
+      if (mounted) setState(() => _challenge = next);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   /// Paso 2: código del autenticador o de recuperación.
   Future<void> _verify({String? code, String? recoveryCode}) async {
     final challenge = _challenge;
@@ -196,6 +217,14 @@ class _LoginPageState extends State<LoginPage> {
           RecoveryCodesStep(
             codes: verified.recoveryCodes,
             onDone: () => widget.onAuthenticated(verified.session),
+          )
+        else if (_challenge!.emailPending)
+          EmailCodeStep(
+            email: _emailController.text,
+            busy: _loading,
+            error: _errorMessage,
+            onVerify: _verifyEmail,
+            onCancel: _restart,
           )
         else
           SecondFactorStep(

@@ -36,6 +36,9 @@ public class UserEntity {
     @Column(nullable = false)
     private boolean enabled;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 9)
     private RolUsuario rol = RolUsuario.CLIENTE;
@@ -73,6 +76,7 @@ public class UserEntity {
                       ClienteEntity cliente, Instant createdAt) {
         this(id, email, email, passwordHash, fullName, true, createdAt);
         this.cliente = java.util.Objects.requireNonNull(cliente, "El cliente es obligatorio");
+        this.emailVerified = false;
     }
 
     public UUID getId() { return id; }
@@ -89,14 +93,22 @@ public class UserEntity {
     public String getPasswordHash() { return passwordHash; }
     public String getFullName() { return fullName; }
     public boolean isEnabled() { return enabled; }
+    public boolean isEmailVerified() { return emailVerified; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public ClienteEntity getCliente() { return cliente; }
 
     public void actualizarPerfilCliente(String correo, String nombreCompleto) {
+        // Un correo nuevo se vuelve a confirmar.
+        if (!correo.equals(this.email)) this.emailVerified = false;
         this.email = correo;
         this.identifier = correo;
         this.fullName = nombreCompleto;
+        this.updatedAt = Instant.now();
+    }
+
+    public void verificarCorreo() {
+        this.emailVerified = true;
         this.updatedAt = Instant.now();
     }
 
